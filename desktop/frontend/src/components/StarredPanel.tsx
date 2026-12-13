@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Star } from "lucide-react";
+import { EyeOff, ImageOff, Star } from "lucide-react";
 import { desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import {
   formatDateHeading,
+  formatMediaFallbackLabel,
   formatTime,
+  isOmittedMediaBody,
   sanitizeMessageBody,
 } from "../utils/format";
 
@@ -64,10 +66,11 @@ export function StarredPanel({
   return (
     <>
       {items.map((msg) => {
-        const preview =
-          sanitizeMessageBody(msg.body, msg.media_filename) ||
-          msg.media_filename ||
-          "";
+        const cleanBody = sanitizeMessageBody(msg.body, msg.media_filename);
+        const isOmitted = !msg.media_filename && isOmittedMediaBody(cleanBody);
+        const isViewOnce = cleanBody === "" && msg.is_empty_placeholder;
+        const fallback =
+          cleanBody === "" && !isViewOnce ? formatMediaFallbackLabel(msg, t) : "";
         return (
           <div key={msg.id} className="panel-card">
             <div className="panel-card-meta">
@@ -102,7 +105,19 @@ export function StarredPanel({
                 fontSize: 13,
               }}
             >
-              {preview}
+              {isViewOnce ? (
+                <span className="view-once-badge">
+                  <EyeOff size={13} />
+                  <span>{t.viewOnceMedia}</span>
+                </span>
+              ) : isOmitted ? (
+                <span className="media-omitted-badge">
+                  <ImageOff size={13} />
+                  <span>{t.mediaOmitted}</span>
+                </span>
+              ) : (
+                cleanBody || fallback
+              )}
             </button>
           </div>
         );

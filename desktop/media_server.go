@@ -20,12 +20,13 @@ type MediaServer struct {
 	listener net.Listener
 	srv      *http.Server
 	handler  *media.Handler
+	thumbs   *ThumbCache
 	token    string
 	addr     string
 }
 
-// NewMediaServer starts an ephemeral loopback HTTP Range media server.
-func NewMediaServer(resolver media.RootResolver) (*MediaServer, error) {
+// NewMediaServer starts an ephemeral loopback HTTP Range media and thumbnail server.
+func NewMediaServer(resolver media.RootResolver, thumbs *ThumbCache) (*MediaServer, error) {
 	var raw [16]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		return nil, fmt.Errorf("generate media token: %w", err)
@@ -41,6 +42,7 @@ func NewMediaServer(resolver media.RootResolver) (*MediaServer, error) {
 	ms := &MediaServer{
 		listener: ln,
 		handler:  h,
+		thumbs:   thumbs,
 		token:    token,
 		addr:     ln.Addr().String(),
 	}
@@ -90,25 +92,36 @@ func (m *MediaServer) routes() http.Handler {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		if !strings.HasPrefix(r.URL.Path, "/m/") {
-			http.NotFound(w, r)
+		if subPath, ok := stripTokenPrefix(r.URL.Path, "/m/", m.token); ok {
+			cloned := r.Clone(r.Context())
+			cloned.URL.Path = subPath
+			m.handler.ServeHTTP(w, cloned)
 			return
 		}
-		rest := strings.TrimPrefix(r.URL.Path, "/m/")
-		slash := strings.IndexByte(rest, '/')
-		if slash <= 0 {
-			http.NotFound(w, r)
+		if subPath, ok := stripTokenPrefix(r.URL.Path, "/t/", m.token); ok && m.thumbs != nil {
+			cloned := r.Clone(r.Context())
+			cloned.URL.Path = subPath
+			m.thumbs.ServeHTTP(w, cloned)
 			return
 		}
-		gotToken := rest[:slash]
-		if subtle.ConstantTimeCompare([]byte(gotToken), []byte(m.token)) != 1 {
-			http.NotFound(w, r)
-			return
-		}
-		cloned := r.Clone(r.Context())
-		cloned.URL.Path = rest[slash:]
-		m.handler.ServeHTTP(w, cloned)
+		http.NotFound(w, r)
 	})
+}
+
+func stripTokenPrefix(rawPath, prefix, token string) (string, bool) {
+	if !strings.HasPrefix(rawPath, prefix) {
+		return "", false
+	}
+	rest := strings.TrimPrefix(rawPath, prefix)
+	slash := strings.IndexByte(rest, '/')
+	if slash <= 0 {
+		return "", false
+	}
+	gotToken := rest[:slash]
+	if subtle.ConstantTimeCompare([]byte(gotToken), []byte(token)) != 1 {
+		return "", false
+	}
+	return rest[slash:], true
 }
 
 func setCORSHeaders(w http.ResponseWriter) {

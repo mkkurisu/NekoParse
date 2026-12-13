@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, FileText, Film, ImageOff } from "lucide-react";
+import { ExternalLink, FileText, ImageOff } from "lucide-react";
 import { buildMediaUrl, desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { MessageRecord } from "../types/models";
 import { isVideoFilename } from "../utils/mediaHelpers";
 import { AudioPlayer } from "./AudioPlayer";
+import { VideoThumb } from "./VideoThumb";
 
 interface MediaContentProps {
   message: MessageRecord;
@@ -48,15 +49,18 @@ export function MediaContent({
         return (
           <button
             type="button"
-            className="media-video-card"
+            className="media-img-btn"
             title={t.openMedia}
             onClick={() => onOpenLightbox(message)}
           >
-            <Film size={20} style={{ color: "var(--accent)", flexShrink: 0 }} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600, fontSize: 12.5 }}>{t.gifPreviewLabel}</div>
-              <div className="media-error-name">{filename}</div>
-            </div>
+            <VideoThumb
+              chatId={message.chat_id}
+              filename={filename}
+              mediaOrigin={mediaOrigin}
+              variant="bubble"
+              isGif
+              t={t}
+            />
           </button>
         );
       }
@@ -66,7 +70,7 @@ export function MediaContent({
       return (
         <button
           type="button"
-          className="media-img-btn"
+          className="media-img-btn media-img-frame"
           title={t.openMedia}
           onClick={() => onOpenLightbox(message)}
         >
@@ -86,7 +90,7 @@ export function MediaContent({
       return (
         <button
           type="button"
-          className="media-img-btn"
+          className="media-img-btn media-img-frame"
           title={t.openMedia}
           onClick={() => onOpenLightbox(message)}
         >
@@ -123,15 +127,17 @@ export function MediaContent({
       return (
         <button
           type="button"
-          className="media-video-card"
+          className="media-img-btn"
           title={t.openMedia}
           onClick={() => onOpenLightbox(message)}
         >
-          <Film size={20} style={{ color: "var(--accent)", flexShrink: 0 }} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 12.5 }}>{t.videoPreviewLabel}</div>
-            <div className="media-error-name">{filename}</div>
-          </div>
+          <VideoThumb
+            chatId={message.chat_id}
+            filename={filename}
+            mediaOrigin={mediaOrigin}
+            variant="bubble"
+            t={t}
+          />
         </button>
       );
     case "audio":

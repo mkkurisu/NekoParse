@@ -1,4 +1,5 @@
-import type { Locale } from "../types/models";
+import type { Translations } from "../i18n";
+import type { Locale, MessageRecord } from "../types/models";
 
 const LOCALE_TAGS: Record<Locale, string> = {
   tr: "tr-TR",
@@ -80,4 +81,44 @@ export function sanitizeMessageBody(
     cleaned = cleaned.replace(specificRe, "");
   }
   return cleaned.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+const INVISIBLE_MARKS_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const OMITTED_MEDIA_SET = new Set([
+  "medya dahil edilmedi",
+  "media omitted",
+  "medien ausgeschlossen",
+  "image omitted",
+  "video omitted",
+  "audio omitted",
+  "sticker omitted",
+  "document omitted",
+  "gif omitted",
+]);
+
+export function isOmittedMediaBody(body: string): boolean {
+  if (!body) {
+    return false;
+  }
+  const normalized = body
+    .replace(INVISIBLE_MARKS_RE, "")
+    .trim()
+    .replace(/^<+|>+$/g, "")
+    .trim()
+    .toLowerCase();
+  return OMITTED_MEDIA_SET.has(normalized);
+}
+
+export function formatMediaFallbackLabel(
+  msg: Pick<MessageRecord, "media_type" | "media_filename">,
+  t: Translations
+): string {
+  const label = msg.media_type ? t.mediaLabels[msg.media_type] : "";
+  if (label && msg.media_filename) {
+    return `[${label}] ${msg.media_filename}`;
+  }
+  if (label) {
+    return `[${label}]`;
+  }
+  return msg.media_filename ?? "";
 }

@@ -14,6 +14,7 @@ export interface ScrollIntent {
   seq?: number;
   prevScrollHeight?: number;
   prevScrollTop?: number;
+  commitLastRead?: boolean;
   nonce: number;
 }
 
@@ -128,6 +129,7 @@ export function useChatFeed({
     void replaceWithPage(mode, hasResume ? resumeSeq : 0, {
       kind: hasResume ? "seq" : mode === "latest" ? "bottom" : "top",
       seq: hasResume ? resumeSeq : undefined,
+      commitLastRead: false,
     });
   }, [chatId, replaceWithPage]);
 
@@ -190,19 +192,10 @@ export function useChatFeed({
     []
   );
 
-  const loadOlder = useCallback(
-    (getMetrics: () => ScrollMetrics | null) => loadEdge("older", getMetrics),
-    [loadEdge]
-  );
+  const loadOlder = useCallback((m: () => ScrollMetrics | null) => loadEdge("older", m), [loadEdge]);
   const loadNewer = useCallback(() => loadEdge("newer"), [loadEdge]);
-  const jumpToOldest = useCallback(
-    () => replaceWithPage("oldest", 0, { kind: "top" }),
-    [replaceWithPage]
-  );
-  const jumpToLatest = useCallback(
-    () => replaceWithPage("latest", 0, { kind: "bottom" }),
-    [replaceWithPage]
-  );
+  const jumpToOldest = useCallback(() => replaceWithPage("oldest", 0, { kind: "top", commitLastRead: true }), [replaceWithPage]);
+  const jumpToLatest = useCallback(() => replaceWithPage("latest", 0, { kind: "bottom", commitLastRead: true }), [replaceWithPage]);
 
   const jumpToSeq = useCallback(
     async (seq: number) => {
@@ -210,11 +203,11 @@ export function useChatFeed({
         return;
       }
       if (messagesRef.current.some((m) => m.seq_id === seq)) {
-        setScrollIntent({ kind: "seq", seq, nonce: nextNonce() });
+        setScrollIntent({ kind: "seq", seq, commitLastRead: true, nonce: nextNonce() });
         triggerHighlight(seq);
         return;
       }
-      if (await replaceWithPage("around", seq, { kind: "seq", seq })) {
+      if (await replaceWithPage("around", seq, { kind: "seq", seq, commitLastRead: true })) {
         triggerHighlight(seq);
       }
     },

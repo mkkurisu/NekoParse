@@ -1,8 +1,9 @@
-import { EyeOff, Star } from "lucide-react";
+import { EyeOff, ImageOff, Star } from "lucide-react";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import {
   formatTime,
+  isOmittedMediaBody,
   sanitizeMessageBody,
   senderColor,
 } from "../utils/format";
@@ -41,6 +42,7 @@ export function MessageBubble({
   }
 
   const cleanBody = sanitizeMessageBody(message.body, message.media_filename);
+  const isOmitted = !message.media_filename && isOmittedMediaBody(cleanBody);
 
   return (
     <div
@@ -73,7 +75,14 @@ export function MessageBubble({
           onOpenLightbox={onOpenLightbox}
         />
 
-        {cleanBody !== "" && <div className="msg-body">{cleanBody}</div>}
+        {isOmitted ? (
+          <div className="media-omitted-badge">
+            <ImageOff size={14} />
+            <span>{t.mediaOmitted}</span>
+          </div>
+        ) : (
+          cleanBody !== "" && <div className="msg-body">{cleanBody}</div>
+        )}
 
         <div className="msg-meta">
           {message.is_edited && <span className="msg-tag">{t.editedTag}</span>}

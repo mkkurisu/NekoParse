@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type {
   LoadingDirection,
   ScrollIntent,
   ScrollMetrics,
 } from "../hooks/useChatFeed";
+import { useFeedScrollPin } from "../hooks/useFeedScrollPin";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import { formatDateHeading } from "../utils/format";
 import { MessageBubble } from "./MessageBubble";
 
 interface ChatFeedProps {
+  chatId: string;
   messages: MessageRecord[];
   selfParticipantId: number | null;
   hasMoreBefore: boolean;
@@ -28,10 +30,12 @@ interface ChatFeedProps {
   onJumpToLatest: () => void;
   onToggleStar: (messageId: number) => void;
   onOpenLightbox: (message: MessageRecord) => void;
-  onVisibleSeq: (seq: number) => void;
+  onVisibleSeq: (chatId: string, seq: number) => void;
+  onCommitLastRead: (chatId: string, seq: number) => void;
 }
 
 export function ChatFeed({
+  chatId,
   messages,
   selfParticipantId,
   hasMoreBefore,
@@ -50,116 +54,30 @@ export function ChatFeed({
   onToggleStar,
   onOpenLightbox,
   onVisibleSeq,
+  onCommitLastRead,
 }: ChatFeedProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const lastVisibleCheckRef = useRef(0);
-  const programmaticScrollLockRef = useRef(0);
-  const lastEdgeLoadAtRef = useRef(0);
-  const lastScrollTopRef = useRef(0);
+  const columnRef = useRef<HTMLDivElement | null>(null);
 
-  const getScrollMetrics = useCallback((): ScrollMetrics | null => {
-    const el = scrollRef.current;
-    if (!el) {
-      return null;
-    }
-    return { scrollHeight: el.scrollHeight, scrollTop: el.scrollTop };
-  }, []);
-
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!el || !scrollIntent) {
-      return;
-    }
-    programmaticScrollLockRef.current = Date.now() + 450;
-    if (scrollIntent.kind === "top") {
-      el.scrollTop = 0;
-    } else if (scrollIntent.kind === "bottom") {
-      el.scrollTop = el.scrollHeight;
-    } else if (
-      scrollIntent.kind === "preserve-prepend" &&
-      typeof scrollIntent.prevScrollHeight === "number"
-    ) {
-      const prevTop = scrollIntent.prevScrollTop ?? 0;
-      el.scrollTop = el.scrollHeight - scrollIntent.prevScrollHeight + prevTop;
-    } else if (scrollIntent.kind === "seq" && scrollIntent.seq !== undefined) {
-      const target = el.querySelector<HTMLElement>(
-        `[data-seq-id="${scrollIntent.seq}"]`
-      );
-      if (target) {
-        target.scrollIntoView({
-          block: "center",
-          behavior: "auto",
-        });
-      }
-    }
-    lastScrollTopRef.current = el.scrollTop;
-  }, [scrollIntent]);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || messages.length === 0) {
-      return;
-    }
-    const handleScroll = () => {
-      const now = Date.now();
-      const delta = el.scrollTop - lastScrollTopRef.current;
-      lastScrollTopRef.current = el.scrollTop;
-
-      if (now < programmaticScrollLockRef.current) {
-        return;
-      }
-
-      if (!loading && now - lastEdgeLoadAtRef.current > 300) {
-        const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-        if (hasMoreBefore && delta < 0 && el.scrollTop < 96) {
-          lastEdgeLoadAtRef.current = now;
-          onLoadOlder(getScrollMetrics);
-          return;
-        }
-        if (hasMoreAfter && delta > 0 && distFromBottom < 96) {
-          lastEdgeLoadAtRef.current = now;
-          onLoadNewer();
-          return;
-        }
-      }
-
-      if (now - lastVisibleCheckRef.current < 240) {
-        return;
-      }
-      lastVisibleCheckRef.current = now;
-      const box = el.getBoundingClientRect();
-      const rows = el.querySelectorAll<HTMLElement>("[data-seq-id]");
-      let lastVisible: number | null = null;
-      for (const row of rows) {
-        const r = row.getBoundingClientRect();
-        if (r.top <= box.bottom && r.bottom >= box.top) {
-          const parsed = Number(row.dataset.seqId);
-          if (!Number.isNaN(parsed)) {
-            lastVisible = parsed;
-          }
-        }
-      }
-      if (lastVisible !== null) {
-        onVisibleSeq(lastVisible);
-      }
-    };
-    el.addEventListener("scroll", handleScroll, { passive: true });
-    return () => el.removeEventListener("scroll", handleScroll);
-  }, [
-    getScrollMetrics,
-    hasMoreAfter,
+  const { getScrollMetrics } = useFeedScrollPin({
+    chatId,
+    scrollRef,
+    columnRef,
+    messages,
     hasMoreBefore,
+    hasMoreAfter,
     loading,
-    messages.length,
-    onLoadNewer,
+    scrollIntent,
     onLoadOlder,
+    onLoadNewer,
     onVisibleSeq,
-  ]);
+    onCommitLastRead,
+  });
 
   return (
     <div className="chat-feed-wrap">
-      <div className="chat-feed-scroll" ref={scrollRef}>
-        <div className="chat-feed-column">
+      <div className="chat-feed-scroll" ref={scrollRef} tabIndex={0}>
+        <div className="chat-feed-column" ref={columnRef}>
           {hasMoreBefore && (
             <button
               type="button"

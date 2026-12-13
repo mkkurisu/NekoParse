@@ -1,8 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { EyeOff, ImageOff } from "lucide-react";
 import { desktopClient } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
 import type { Locale, SearchHit } from "../types/models";
-import { formatDateHeading, formatNumber, formatTime } from "../utils/format";
+import {
+  formatDateHeading,
+  formatMediaFallbackLabel,
+  formatNumber,
+  formatTime,
+  isOmittedMediaBody,
+} from "../utils/format";
 
 const PAGE_SIZE = 40;
 
@@ -116,25 +123,46 @@ export function SearchPanel({
         </div>
       )}
 
-      {items.map((hit) => (
-        <button
-          key={hit.message.id}
-          type="button"
-          className="panel-card"
-          onClick={() => onJumpToSeq(hit.message.seq_id)}
-        >
-          <div className="panel-card-meta">
-            <span>{hit.message.sender_name ?? ""}</span>
-            <span>
-              {formatDateHeading(hit.message.date_key, locale)}{" "}
-              {formatTime(hit.message.timestamp_ms, locale)}
-            </span>
-          </div>
-          <div className="search-snippet">
-            {renderSnippet(hit.snippet || hit.message.body)}
-          </div>
-        </button>
-      ))}
+      {items.map((hit) => {
+        const rawText = hit.snippet || hit.message.body;
+        const isOmitted =
+          !hit.message.media_filename && isOmittedMediaBody(hit.message.body);
+        const isViewOnce =
+          rawText.trim() === "" && hit.message.is_empty_placeholder;
+        return (
+          <button
+            key={hit.message.id}
+            type="button"
+            className="panel-card"
+            onClick={() => onJumpToSeq(hit.message.seq_id)}
+          >
+            <div className="panel-card-meta">
+              <span>{hit.message.sender_name ?? ""}</span>
+              <span>
+                {formatDateHeading(hit.message.date_key, locale)}{" "}
+                {formatTime(hit.message.timestamp_ms, locale)}
+              </span>
+            </div>
+            <div className="search-snippet">
+              {isViewOnce ? (
+                <span className="view-once-badge">
+                  <EyeOff size={13} />
+                  <span>{t.viewOnceMedia}</span>
+                </span>
+              ) : isOmitted ? (
+                <span className="media-omitted-badge">
+                  <ImageOff size={13} />
+                  <span>{t.mediaOmitted}</span>
+                </span>
+              ) : rawText.trim() === "" ? (
+                formatMediaFallbackLabel(hit.message, t)
+              ) : (
+                renderSnippet(rawText)
+              )}
+            </div>
+          </button>
+        );
+      })}
 
       {hasMore && (
         <button

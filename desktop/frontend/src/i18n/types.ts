@@ -1,3 +1,5 @@
+import type { MediaType } from "../types/models";
+
 export interface Translations {
   appName: string;
   tagline: string;
@@ -51,6 +53,8 @@ export interface Translations {
   galleryEmpty: string;
   galleryTotal: string;
   viewOnceMedia: string;
+  mediaOmitted: string;
+  mediaLabels: Record<MediaType, string>;
   editedTag: string;
   deletedTag: string;
   starMessage: string;

@@ -39,24 +39,10 @@ export function Lightbox({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [mediaError, setMediaError] = useState<MediaErrorKind>(null);
   const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const releasingRef = useRef(false);
   const loadingMoreRef = useRef(false);
 
   const current = items[index];
   const displayTotal = Math.max(total ?? items.length, items.length);
-
-  const releaseVideo = useCallback(() => {
-    const v = videoRef.current;
-    if (!v) {
-      return;
-    }
-    releasingRef.current = true;
-    v.onerror = null;
-    v.pause();
-    v.removeAttribute("src");
-    v.load();
-  }, []);
 
   const resetZoom = useCallback(() => {
     setZoom(1);
@@ -64,13 +50,9 @@ export function Lightbox({
   }, []);
 
   useEffect(() => {
-    releasingRef.current = false;
     resetZoom();
     setMediaError(null);
-    return () => {
-      releaseVideo();
-    };
-  }, [index, releaseVideo, resetZoom]);
+  }, [current?.id, resetZoom]);
 
   const requestMore = useCallback(async () => {
     if (!hasMore || !onLoadMore || loadingMoreRef.current) {
@@ -91,32 +73,28 @@ export function Lightbox({
   }, [hasMore, index, items.length, onLoadMore, requestMore]);
 
   const handleClose = useCallback(() => {
-    releaseVideo();
     onClose();
-  }, [onClose, releaseVideo]);
+  }, [onClose]);
 
   const goPrev = useCallback(() => {
     if (index <= 0) {
       return;
     }
-    releaseVideo();
     onIndexChange(index - 1);
-  }, [index, onIndexChange, releaseVideo]);
+  }, [index, onIndexChange]);
 
   const goNext = useCallback(async () => {
     if (index < items.length - 1) {
-      releaseVideo();
       onIndexChange(index + 1);
       return;
     }
     if (hasMore && onLoadMore) {
       const res = await requestMore();
       if (res && res.items.length > index + 1) {
-        releaseVideo();
         onIndexChange(index + 1);
       }
     }
-  }, [hasMore, index, items.length, onIndexChange, onLoadMore, releaseVideo, requestMore]);
+  }, [hasMore, index, items.length, onIndexChange, onLoadMore, requestMore]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -218,6 +196,7 @@ export function Lightbox({
         )}
 
         <LightboxStageContent
+          key={current.id}
           current={current}
           url={url}
           zoom={zoom}
@@ -225,8 +204,6 @@ export function Lightbox({
           mediaError={mediaError}
           locale={locale}
           t={t}
-          videoRef={videoRef}
-          releasingRef={releasingRef}
           dragRef={dragRef}
           onError={(kind) => setMediaError(kind)}
           onOpenExternal={openExternal}

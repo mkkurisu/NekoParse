@@ -63,7 +63,7 @@ export function App() {
     defaultOpenOrder: settings.defaultOpenOrder,
   });
 
-  const { scheduleLastRead, flushLastRead, cancelLastRead } = useLastRead(
+  const { scheduleLastRead, commitLastRead, flushLastRead, cancelLastRead } = useLastRead(
     activeChatId,
     ws.markLastReadSynced
   );
@@ -134,6 +134,7 @@ export function App() {
         <div className="workspace-body">
           {activeChat ? (
             <ChatFeed
+              chatId={activeChat.id}
               messages={feed.messages}
               selfParticipantId={activeChat.self_participant_id}
               hasMoreBefore={feed.hasMoreBefore}
@@ -152,6 +153,7 @@ export function App() {
               onToggleStar={(id) => void handleToggleStar(id)}
               onOpenLightbox={(m) => lb.openLightbox(m, undefined, feed.messages)}
               onVisibleSeq={scheduleLastRead}
+              onCommitLastRead={commitLastRead}
             />
           ) : (
             <EmptyState

@@ -30,7 +30,7 @@ func TestMediaServerAuthAndRange(t *testing.T) {
 		t.Fatalf("write sample: %v", err)
 	}
 
-	ms, err := NewMediaServer(stubRootResolver{roots: map[string]string{"chat1": dir}})
+	ms, err := NewMediaServer(stubRootResolver{roots: map[string]string{"chat1": dir}}, nil)
 	if err != nil {
 		t.Fatalf("NewMediaServer: %v", err)
 	}

@@ -1,9 +1,10 @@
-import { ExternalLink, FileText, Film, ImageOff, MessageSquare, Music } from "lucide-react";
+import { ExternalLink, FileText, ImageOff, MessageSquare, Music } from "lucide-react";
 import { buildMediaUrl } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { GalleryCategory, Locale, MessageRecord } from "../types/models";
 import { formatDateHeading } from "../utils/format";
 import { isVideoFilename } from "../utils/mediaHelpers";
+import { VideoThumb } from "./VideoThumb";
 
 interface VisualTileProps {
   msg: MessageRecord;
@@ -30,21 +31,35 @@ export function GalleryVisualTile({
 }: VisualTileProps) {
   const filename = msg.media_filename ?? "";
   const url = filename ? buildMediaUrl(chatId, filename, mediaOrigin) : "";
+  const isVideoTile = category === "video";
   const isMp4Gif = category === "gif" && isVideoFilename(filename);
 
   return (
-    <div className="gallery-thumb-wrap">
+    <div className={isVideoTile ? "gallery-video-wrap" : "gallery-thumb-wrap"}>
       <button
         type="button"
         className="gallery-thumb"
         title={filename}
         onClick={() => onOpen(msg)}
       >
-        {isMp4Gif ? (
-          <div className="gallery-gif-tile">
-            <Film size={18} style={{ color: "var(--accent)" }} />
-            <span className="gallery-gif-badge">{t.gifPreviewLabel}</span>
-          </div>
+        {isVideoTile ? (
+          <VideoThumb
+            chatId={chatId}
+            filename={filename}
+            mediaOrigin={mediaOrigin}
+            variant="gallery-video"
+            senderName={msg.sender_name}
+            t={t}
+          />
+        ) : isMp4Gif ? (
+          <VideoThumb
+            chatId={chatId}
+            filename={filename}
+            mediaOrigin={mediaOrigin}
+            variant="gallery-gif"
+            isGif
+            t={t}
+          />
         ) : broken || !url ? (
           <div className="gallery-thumb-fallback">
             <ImageOff size={18} />
@@ -65,7 +80,7 @@ export function GalleryVisualTile({
       </button>
       <button
         type="button"
-        className="gallery-jump-btn"
+        className={isVideoTile ? "gallery-jump-btn top-right" : "gallery-jump-btn"}
         title={t.jumpToMessage}
         aria-label={t.jumpToMessage}
         onClick={(e) => {
@@ -106,9 +121,6 @@ export function GalleryListRow({
         onClick={() => onPrimaryAction(msg)}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {category === "video" && (
-            <Film size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />
-          )}
           {category === "audio" && (
             <Music size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />
           )}

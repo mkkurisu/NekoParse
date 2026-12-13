@@ -1,4 +1,4 @@
-import type { MutableRefObject, SyntheticEvent } from "react";
+import { useEffect, useRef, type MutableRefObject, type SyntheticEvent } from "react";
 import { ExternalLink, Music } from "lucide-react";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
@@ -16,8 +16,6 @@ interface LightboxStageContentProps {
   mediaError: MediaErrorKind;
   locale: Locale;
   t: Translations;
-  videoRef: MutableRefObject<HTMLVideoElement | null>;
-  releasingRef: MutableRefObject<boolean>;
   dragRef: MutableRefObject<{ x: number; y: number; px: number; py: number } | null>;
   onError: (kind: Exclude<MediaErrorKind, null>) => void;
   onOpenExternal: () => void;
@@ -32,13 +30,29 @@ export function LightboxStageContent({
   mediaError,
   locale,
   t,
-  videoRef,
-  releasingRef,
   dragRef,
   onError,
   onOpenExternal,
   onToggleDoubleClickZoom,
 }: LightboxStageContentProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const unmountingRef = useRef(false);
+
+  useEffect(() => {
+    unmountingRef.current = false;
+    const el = videoRef.current;
+    return () => {
+      unmountingRef.current = true;
+      if (!el) {
+        return;
+      }
+      el.onerror = null;
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    };
+  }, [current.id]);
+
   const filename = current.media_filename ?? "";
   const isAudio = current.media_type === "audio";
   const isMp4Gif = current.media_type === "gif" && isVideoFilename(filename);
@@ -83,14 +97,14 @@ export function LightboxStageContent({
           <span>{current.sender_name ?? ""}</span>
           <span>{formatDateHeading(current.date_key, locale)}</span>
         </div>
-        <AudioPlayer key={url} src={url} t={t} autoPlay />
+        <AudioPlayer key={current.id} src={url} t={t} autoPlay />
       </div>
     );
   }
 
   const handleVideoError = (e: SyntheticEvent<HTMLVideoElement>) => {
     const el = e.currentTarget;
-    if (releasingRef.current || !el.getAttribute("src")) {
+    if (unmountingRef.current || !el.getAttribute("src")) {
       return;
     }
     const code = el.error?.code ?? 0;
@@ -100,7 +114,7 @@ export function LightboxStageContent({
   if (isVideo) {
     return (
       <video
-        key={url}
+        key={current.id}
         ref={videoRef}
         src={url}
         controls
@@ -117,6 +131,7 @@ export function LightboxStageContent({
 
   return (
     <img
+      key={current.id}
       src={url}
       alt={filename}
       className="lightbox-media"

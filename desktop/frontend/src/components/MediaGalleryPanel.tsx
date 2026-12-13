@@ -1,27 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopClient } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
-import type {
-  GalleryCategory,
-  Locale,
-  MessageRecord,
-  Participant,
-} from "../types/models";
+import type { GalleryCategory, Locale, MessageRecord, Participant } from "../types/models";
 import { formatNumber } from "../utils/format";
-import type {
-  LightboxLoadMoreResult,
-  LightboxPagination,
-} from "../utils/mediaHelpers";
+import type { LightboxLoadMoreResult, LightboxPagination } from "../utils/mediaHelpers";
 import { GalleryListRow, GalleryVisualTile } from "./MediaGalleryItem";
 
-const CATEGORIES: readonly GalleryCategory[] = [
-  "image",
-  "gif",
-  "video",
-  "audio",
-  "sticker",
-  "document",
-];
+const CATEGORIES: readonly GalleryCategory[] = ["image", "gif", "video", "audio", "sticker", "document"];
 
 const GALLERY_PAGE_SIZE = 48;
 
@@ -51,7 +36,7 @@ export function MediaGalleryPanel({
   const [category, setCategory] = useState<GalleryCategory>("image");
   const [senderId, setSenderId] = useState<number>(0);
   const [items, setItems] = useState<MessageRecord[]>([]);
-  const [total, setTotal] = useState(0);
+  const [total, setTotal] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failedIds, setFailedIds] = useState<Record<number, true>>({});
@@ -60,28 +45,15 @@ export function MediaGalleryPanel({
   stateRef.current = { chatId, category, senderId, items, hasMore, loading };
 
   const loadPage = useCallback(
-    async (
-      cat: GalleryCategory,
-      sid: number,
-      offset: number,
-      append: boolean
-    ): Promise<LightboxLoadMoreResult | null> => {
+    async (cat: GalleryCategory, sid: number, offset: number, append: boolean): Promise<LightboxLoadMoreResult | null> => {
       const reqId = ++reqIdRef.current;
       setLoading(true);
       try {
-        const page = await desktopClient.listMediaGallery(
-          chatId,
-          cat,
-          sid,
-          GALLERY_PAGE_SIZE,
-          offset
-        );
+        const page = await desktopClient.listMediaGallery(chatId, cat, sid, GALLERY_PAGE_SIZE, offset);
         if (reqId !== reqIdRef.current) {
           return null;
         }
-        const nextItems = append
-          ? [...stateRef.current.items, ...page.items]
-          : page.items;
+        const nextItems = append ? [...stateRef.current.items, ...page.items] : page.items;
         setItems(nextItems);
         setTotal(page.total);
         setHasMore(page.has_more);
@@ -101,6 +73,8 @@ export function MediaGalleryPanel({
 
   useEffect(() => {
     setItems([]);
+    setTotal(null);
+    setHasMore(false);
     setFailedIds({});
     void loadPage(category, senderId, 0, false);
   }, [category, loadPage, senderId]);
@@ -115,14 +89,13 @@ export function MediaGalleryPanel({
 
   const openWithPagination = (msg: MessageRecord) => {
     onOpenLightbox(msg, items, {
-      total,
+      total: total ?? items.length,
       hasMore,
       onLoadMore: loadMoreForLightbox,
     });
   };
 
-  const isVisualGrid =
-    category === "image" || category === "gif" || category === "sticker";
+  const isVisualGrid = category === "image" || category === "gif" || category === "sticker" || category === "video";
 
   return (
     <>
@@ -180,16 +153,18 @@ export function MediaGalleryPanel({
         </div>
       )}
 
-      <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-        {formatMessage(t.galleryTotal, { count: formatNumber(total, locale) })}
-      </div>
+      {total !== null && (
+        <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+          {formatMessage(t.galleryTotal, { count: formatNumber(total, locale) })}
+        </div>
+      )}
 
       {!loading && items.length === 0 && (
         <div style={{ color: "var(--text-muted)", fontSize: 13 }}>{t.galleryEmpty}</div>
       )}
 
       {isVisualGrid ? (
-        <div className="gallery-grid">
+        <div className={category === "video" ? "gallery-video-grid" : "gallery-grid"}>
           {items.map((msg) => (
             <GalleryVisualTile
               key={msg.id}

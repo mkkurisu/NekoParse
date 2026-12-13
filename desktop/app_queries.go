@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/mkkurisu/NekoParse/core/models"
@@ -26,6 +27,9 @@ func (a *App) DeleteChat(chatID string) error {
 	}
 	a.mediaServer.InvalidateChat(chatID)
 	a.clearChatGIFBackfill(chatID)
+	if a.thumbs != nil {
+		_ = a.thumbs.DeleteChat(chatID)
+	}
 	return nil
 }
 
@@ -126,4 +130,12 @@ func (a *App) ListMediaGallery(chatID, category string, senderID int64, limit, o
 		a.ensureChatGIFBackfill(database, chatID)
 	}
 	return database.ListMediaGallery(chatID, catPtr, senderID, limit, offset)
+}
+
+// SaveVideoThumb persists a frontend-captured JPEG poster frame to disk.
+func (a *App) SaveVideoThumb(chatID, filename, base64Jpeg string) error {
+	if a.thumbs == nil {
+		return errors.New("thumbnail cache is not initialized")
+	}
+	return a.thumbs.Save(chatID, filename, base64Jpeg)
 }

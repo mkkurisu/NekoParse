@@ -39,6 +39,7 @@ interface WailsAppAPI {
     offset: number
   ): Promise<GalleryPage>;
   OpenMediaExternal(chatID: string, filename: string): Promise<void>;
+  SaveVideoThumb(chatID: string, filename: string, base64Jpeg: string): Promise<void>;
 }
 
 declare global {
@@ -68,6 +69,15 @@ function app(): WailsAppAPI {
 
 export function buildMediaUrl(chatId: string, filename: string, mediaOrigin: string): string {
   const base = mediaOrigin.replace(/\/+$/, "");
+  return `${base}/${encodeURIComponent(chatId)}/${encodeURIComponent(filename)}`;
+}
+
+export function buildThumbUrl(chatId: string, filename: string, mediaOrigin: string): string {
+  const trimmed = mediaOrigin.replace(/\/+$/, "");
+  if (!trimmed) {
+    return "";
+  }
+  const base = trimmed.replace(/\/m\/([^/]+)$/, "/t/$1");
   return `${base}/${encodeURIComponent(chatId)}/${encodeURIComponent(filename)}`;
 }
 
@@ -114,4 +124,6 @@ export const desktopClient = {
   ) => app().ListMediaGallery(chatId, category, senderId, limit, offset),
   openMediaExternal: (chatId: string, filename: string) =>
     app().OpenMediaExternal(chatId, filename),
+  saveVideoThumb: (chatId: string, filename: string, base64Jpeg: string) =>
+    app().SaveVideoThumb(chatId, filename, base64Jpeg),
 };

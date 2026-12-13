@@ -173,6 +173,18 @@
   font-style: italic;
 }
 
+.media-omitted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
 .star-btn {
   border: none;
   background: transparent;

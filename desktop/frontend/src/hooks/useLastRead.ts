@@ -5,52 +5,74 @@ export function useLastRead(
   chatId: string | null,
   onSynced?: (chatId: string, seq: number) => void
 ) {
+  const activeChatIdRef = useRef(chatId);
+  activeChatIdRef.current = chatId;
+
   const timerRef = useRef<number | null>(null);
   const pendingRef = useRef<{ chatId: string; seq: number } | null>(null);
 
-  const flush = useCallback(() => {
+  const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+  }, []);
+
+  const persistSeq = useCallback(
+    (savingChatId: string, seq: number) => {
+      if (!savingChatId || savingChatId !== activeChatIdRef.current || seq <= 0) {
+        return;
+      }
+      void desktopClient
+        .setLastReadSeq(savingChatId, seq)
+        .then(() => onSynced?.(savingChatId, seq))
+        .catch(() => {});
+    },
+    [onSynced]
+  );
+
+  const flush = useCallback(() => {
+    clearTimer();
     const pending = pendingRef.current;
+    pendingRef.current = null;
     if (!pending) {
       return;
     }
-    pendingRef.current = null;
-    void desktopClient
-      .setLastReadSeq(pending.chatId, pending.seq)
-      .then(() => onSynced?.(pending.chatId, pending.seq))
-      .catch(() => {});
-  }, [onSynced]);
+    persistSeq(pending.chatId, pending.seq);
+  }, [clearTimer, persistSeq]);
 
   const scheduleLastRead = useCallback(
-    (seq: number) => {
-      if (!chatId || seq <= 0) {
+    (savingChatId: string, seq: number) => {
+      if (!savingChatId || savingChatId !== activeChatIdRef.current || seq <= 0) {
         return;
       }
-      pendingRef.current = { chatId, seq };
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
+      pendingRef.current = { chatId: savingChatId, seq };
+      clearTimer();
       timerRef.current = window.setTimeout(flush, 450);
     },
-    [chatId, flush]
+    [clearTimer, flush]
+  );
+
+  const commitLastRead = useCallback(
+    (savingChatId: string, seq: number) => {
+      clearTimer();
+      pendingRef.current = null;
+      persistSeq(savingChatId, seq);
+    },
+    [clearTimer, persistSeq]
   );
 
   const cancelLastRead = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
+    clearTimer();
     pendingRef.current = null;
-  }, []);
+  }, [clearTimer]);
 
   useEffect(() => {
     return () => {
-      flush();
+      clearTimer();
+      pendingRef.current = null;
     };
-  }, [chatId, flush]);
+  }, [chatId, clearTimer]);
 
-  return { scheduleLastRead, flushLastRead: flush, cancelLastRead };
+  return { scheduleLastRead, commitLastRead, flushLastRead: flush, cancelLastRead };
 }
