@@ -1,0 +1,120 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/mkkurisu/NekoParse/core/media"
+)
+
+// MediaServer hosts core/media.Handler on 127.0.0.1:0 behind a per-launch random token.
+type MediaServer struct {
+	listener net.Listener
+	srv      *http.Server
+	handler  *media.Handler
+	token    string
+	addr     string
+}
+
+// NewMediaServer starts an ephemeral loopback HTTP Range media server.
+func NewMediaServer(resolver media.RootResolver) (*MediaServer, error) {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return nil, fmt.Errorf("generate media token: %w", err)
+	}
+	token := hex.EncodeToString(raw[:])
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, fmt.Errorf("listen media server: %w", err)
+	}
+
+	h := media.NewHandler(resolver)
+	ms := &MediaServer{
+		listener: ln,
+		handler:  h,
+		token:    token,
+		addr:     ln.Addr().String(),
+	}
+	ms.srv = &http.Server{
+		Handler:           ms.routes(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		err := ms.srv.Serve(ln)
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			_ = err
+		}
+	}()
+	return ms, nil
+}
+
+// Origin returns the authenticated base URL (without trailing slash) for media requests.
+func (m *MediaServer) Origin() string {
+	if m == nil {
+		return ""
+	}
+	return fmt.Sprintf("http://%s/m/%s", m.addr, m.token)
+}
+
+// InvalidateChat evicts cached media root paths when a chat is removed.
+func (m *MediaServer) InvalidateChat(chatID string) {
+	if m != nil && m.handler != nil {
+		m.handler.InvalidateChat(chatID)
+	}
+}
+
+// Close gracefully shuts down the loopback server.
+func (m *MediaServer) Close() error {
+	if m == nil || m.srv == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return m.srv.Shutdown(ctx)
+}
+
+func (m *MediaServer) routes() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		setCORSHeaders(w)
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if !strings.HasPrefix(r.URL.Path, "/m/") {
+			http.NotFound(w, r)
+			return
+		}
+		rest := strings.TrimPrefix(r.URL.Path, "/m/")
+		slash := strings.IndexByte(rest, '/')
+		if slash <= 0 {
+			http.NotFound(w, r)
+			return
+		}
+		gotToken := rest[:slash]
+		if subtle.ConstantTimeCompare([]byte(gotToken), []byte(m.token)) != 1 {
+			http.NotFound(w, r)
+			return
+		}
+		cloned := r.Clone(r.Context())
+		cloned.URL.Path = rest[slash:]
+		m.handler.ServeHTTP(w, cloned)
+	})
+}
+
+func setCORSHeaders(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Access-Control-Allow-Origin", "*")
+	h.Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+	h.Set("Access-Control-Allow-Headers", "Range, Content-Type")
+	h.Set("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges")
+}

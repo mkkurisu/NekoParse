@@ -1,0 +1,206 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: desktop/frontend/pnpm-lock.yaml
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config patchelf desktop-file-utils file
+
+      - name: Install Wails CLI v2
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.11.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install frontend dependencies
+        working-directory: desktop/frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Wails Linux binary
+        working-directory: desktop
+        run: wails build -tags webkit2_41 -clean
+
+      - name: Package Linux deliverables (.deb, .AppImage, .tar.gz, raw binary)
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$VERSION" =~ ^[0-9] ]]; then
+            VERSION="1.0.0"
+          fi
+
+          BIN="desktop/build/bin/nekoparse"
+          ICON="assets/icons/nekoparse-app-256.png"
+          test -f "$BIN"
+          test -f "$ICON"
+
+          mkdir -p dist-linux
+          cp "$BIN" dist-linux/nekoparse-linux-x86_64
+          chmod +x dist-linux/nekoparse-linux-x86_64
+
+          cat > io.github.mkkurisu.nekoparse.desktop << 'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=NekoParse
+          Comment=Offline WhatsApp chat archive viewer
+          Exec=nekoparse %U
+          Icon=nekoparse
+          Terminal=false
+          Categories=Utility;Network;
+          StartupWMClass=nekoparse
+          EOF
+          desktop-file-validate io.github.mkkurisu.nekoparse.desktop
+
+          # 1. Tarball
+          STAGE_TAR="$(mktemp -d)"
+          cp "$BIN" "$STAGE_TAR/nekoparse"
+          chmod +x "$STAGE_TAR/nekoparse"
+          cp LICENSE "$STAGE_TAR/LICENSE"
+          cp io.github.mkkurisu.nekoparse.desktop "$STAGE_TAR/io.github.mkkurisu.nekoparse.desktop"
+          cp "$ICON" "$STAGE_TAR/nekoparse.png"
+          tar -C "$STAGE_TAR" -czf dist-linux/nekoparse-linux-x86_64.tar.gz .
+
+          # 2. Debian package
+          DEB_DIR="$(mktemp -d)"
+          mkdir -p "$DEB_DIR/DEBIAN" \
+            "$DEB_DIR/usr/bin" \
+            "$DEB_DIR/usr/share/applications" \
+            "$DEB_DIR/usr/share/icons/hicolor/256x256/apps"
+          cp "$BIN" "$DEB_DIR/usr/bin/nekoparse"
+          chmod 755 "$DEB_DIR/usr/bin/nekoparse"
+          cp io.github.mkkurisu.nekoparse.desktop "$DEB_DIR/usr/share/applications/io.github.mkkurisu.nekoparse.desktop"
+          cp "$ICON" "$DEB_DIR/usr/share/icons/hicolor/256x256/apps/nekoparse.png"
+          cat > "$DEB_DIR/DEBIAN/control" << EOF
+          Package: nekoparse
+          Version: ${VERSION}
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: mkkurisu <mkkurisu@users.noreply.github.com>
+          Depends: libgtk-3-0, libwebkit2gtk-4.1-0
+          Description: Offline, high-speed WhatsApp chat archive viewer
+          EOF
+          dpkg-deb --build --root-owner-group "$DEB_DIR" "dist-linux/nekoparse_${VERSION}_amd64.deb"
+
+          # 3. AppImage
+          APPDIR="$(mktemp -d)/NekoParse.AppDir"
+          mkdir -p "$APPDIR/usr/bin"
+          cp "$BIN" "$APPDIR/usr/bin/nekoparse"
+          chmod +x "$APPDIR/usr/bin/nekoparse"
+          cp "$ICON" "$APPDIR/nekoparse.png"
+          cp "$ICON" "$APPDIR/.DirIcon"
+          cp io.github.mkkurisu.nekoparse.desktop "$APPDIR/io.github.mkkurisu.nekoparse.desktop"
+          cat > "$APPDIR/AppRun" << 'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/nekoparse" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+
+          curl -fsSL -o appimagetool.AppImage \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool.AppImage
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool.AppImage "$APPDIR" "dist-linux/NekoParse-x86_64.AppImage"
+
+          rm -f io.github.mkkurisu.nekoparse.desktop appimagetool.AppImage
+          ls -lh dist-linux/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: dist-linux/*
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: desktop/frontend/pnpm-lock.yaml
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+
+      - name: Install Wails CLI v2
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.11.0
+          "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Ensure NSIS is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            if (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe") {
+              "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            } else {
+              choco install nsis -y
+              "C:\Program Files (x86)\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            }
+          }
+
+      - name: Install frontend dependencies
+        working-directory: desktop/frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Windows portable and NSIS installer
+        working-directory: desktop
+        run: wails build -nsis -clean
+
+      - name: Collect Windows artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
+          $portable = "desktop\build\bin\nekoparse.exe"
+          if (-not (Test-Path $portable)) { throw "Missing portable binary $portable" }
+          Copy-Item $portable "dist-windows\nekoparse-windows-amd64.exe"
+          $installers = Get-ChildItem "desktop\build\bin\*installer*.exe"
+          if ($installers.Count -eq 0) { throw "Missing NSIS installer in desktop\build\bin" }
+          foreach ($inst in $installers) {
+            Copy-Item $inst.FullName "dist-windows\$($inst.Name)"
+          }
+          Get-ChildItem dist-windows
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: dist-windows/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*

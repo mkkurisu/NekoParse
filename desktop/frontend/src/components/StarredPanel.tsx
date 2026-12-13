@@ -1,0 +1,106 @@
+import { useEffect, useState } from "react";
+import { Star } from "lucide-react";
+import { desktopClient } from "../api/desktopClient";
+import type { Translations } from "../i18n";
+import type { Locale, MessageRecord } from "../types/models";
+import {
+  formatDateHeading,
+  formatTime,
+  sanitizeMessageBody,
+} from "../utils/format";
+
+interface StarredPanelProps {
+  chatId: string;
+  locale: Locale;
+  t: Translations;
+  onJumpToSeq: (seq: number) => void;
+  onUnstar: (messageId: number) => void;
+}
+
+export function StarredPanel({
+  chatId,
+  locale,
+  t,
+  onJumpToSeq,
+  onUnstar,
+}: StarredPanelProps) {
+  const [items, setItems] = useState<MessageRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    void desktopClient
+      .listStarredMessages(chatId)
+      .then((res) => {
+        if (!cancelled) {
+          setItems(res);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chatId]);
+
+  if (loading) {
+    return <div style={{ color: "var(--text-muted)" }}>{t.loading}</div>;
+  }
+
+  if (items.length === 0) {
+    return <div style={{ color: "var(--text-muted)" }}>{t.noStarred}</div>;
+  }
+
+  return (
+    <>
+      {items.map((msg) => {
+        const preview =
+          sanitizeMessageBody(msg.body, msg.media_filename) ||
+          msg.media_filename ||
+          "";
+        return (
+          <div key={msg.id} className="panel-card">
+            <div className="panel-card-meta">
+              <span>{msg.sender_name ?? ""}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <span>
+                  {formatDateHeading(msg.date_key, locale)}{" "}
+                  {formatTime(msg.timestamp_ms, locale)}
+                </span>
+                <button
+                  type="button"
+                  className="star-btn starred"
+                  title={t.unstarMessage}
+                  aria-label={t.unstarMessage}
+                  onClick={() => {
+                    onUnstar(msg.id);
+                    setItems((prev) => prev.filter((x) => x.id !== msg.id));
+                  }}
+                >
+                  <Star size={13} fill="currentColor" />
+                </button>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onJumpToSeq(msg.seq_id)}
+              style={{
+                border: "none",
+                background: "transparent",
+                padding: 0,
+                textAlign: "left",
+                fontSize: 13,
+              }}
+            >
+              {preview}
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
+}

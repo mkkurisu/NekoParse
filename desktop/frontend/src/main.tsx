@@ -1,0 +1,16 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./styles/tokens.css";
+import "./styles/themes.css";
+import "./styles/layout.css";
+import "./styles/chat.css";
+import "./styles/media.css";
+import "./styles/drawer.css";
+import "./styles/overlays.css";
+import { App } from "./App";
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>
+);

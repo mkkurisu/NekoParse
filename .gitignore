@@ -1,0 +1,27 @@
+# Raw reference icon assets (local only, never commit)
+ref_app_icon.png
+ref_app_icon2.png
+
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# Frontend dependencies & build outputs
+node_modules/
+dist/
+desktop/frontend/dist/
+desktop/frontend/wailsjs/
+
+# Wails & packaging build outputs
+desktop/build/bin/
+dist-linux/
+dist-windows/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.tmp

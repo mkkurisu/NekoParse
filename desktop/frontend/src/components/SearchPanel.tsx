@@ -1,0 +1,126 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { desktopClient } from "../api/desktopClient";
+import { formatMessage, type Translations } from "../i18n";
+import type { Locale, SearchHit } from "../types/models";
+import { formatDateHeading, formatNumber, formatTime } from "../utils/format";
+
+const PAGE_SIZE = 40;
+
+interface SearchPanelProps {
+  chatId: string;
+  locale: Locale;
+  t: Translations;
+  onJumpToSeq: (seq: number) => void;
+}
+
+export function SearchPanel({
+  chatId,
+  locale,
+  t,
+  onJumpToSeq,
+}: SearchPanelProps) {
+  const [query, setQuery] = useState("");
+  const [submitted, setSubmitted] = useState("");
+  const [items, setItems] = useState<SearchHit[]>([]);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setQuery("");
+    setSubmitted("");
+    setItems([]);
+    setTotal(0);
+    setHasMore(false);
+  }, [chatId]);
+
+  const runSearch = async (text: string, offset: number, append: boolean) => {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      setItems([]);
+      setTotal(0);
+      setHasMore(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await desktopClient.searchMessages(
+        chatId,
+        trimmed,
+        PAGE_SIZE,
+        offset
+      );
+      setItems((prev) => (append ? [...prev, ...res.items] : res.items));
+      setTotal(res.total);
+      setHasMore(res.has_more);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    setSubmitted(query.trim());
+    void runSearch(query, 0, false);
+  };
+
+  return (
+    <>
+      <form className="search-form" onSubmit={handleSubmit}>
+        <input
+          type="search"
+          className="text-input"
+          placeholder={t.searchPlaceholder}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button type="submit" className="btn btn-accent" disabled={loading}>
+          {t.searchButton}
+        </button>
+      </form>
+
+      {submitted !== "" && (
+        <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+          {formatMessage(t.searchResultsCount, {
+            count: formatNumber(total, locale),
+          })}
+        </div>
+      )}
+
+      {submitted !== "" && !loading && items.length === 0 && (
+        <div style={{ color: "var(--text-muted)", fontSize: 13 }}>
+          {t.noResults}
+        </div>
+      )}
+
+      {items.map((hit) => (
+        <button
+          key={hit.message.id}
+          type="button"
+          className="panel-card"
+          onClick={() => onJumpToSeq(hit.message.seq_id)}
+        >
+          <div className="panel-card-meta">
+            <span>{hit.message.sender_name ?? ""}</span>
+            <span>
+              {formatDateHeading(hit.message.date_key, locale)}{" "}
+              {formatTime(hit.message.timestamp_ms, locale)}
+            </span>
+          </div>
+          <div style={{ fontSize: 13 }}>{hit.snippet || hit.message.body}</div>
+        </button>
+      ))}
+
+      {hasMore && (
+        <button
+          type="button"
+          className="btn"
+          disabled={loading}
+          onClick={() => void runSearch(submitted, items.length, true)}
+        >
+          {loading ? t.loading : t.loadMore}
+        </button>
+      )}
+    </>
+  );
+}

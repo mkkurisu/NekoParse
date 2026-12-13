@@ -1,0 +1,95 @@
+import { EyeOff, Star } from "lucide-react";
+import type { Translations } from "../i18n";
+import type { Locale, MessageRecord } from "../types/models";
+import {
+  formatTime,
+  sanitizeMessageBody,
+  senderColor,
+} from "../utils/format";
+import { MediaContent } from "./MediaContent";
+
+interface MessageBubbleProps {
+  message: MessageRecord;
+  isSelf: boolean;
+  highlighted: boolean;
+  mediaOrigin: string;
+  locale: Locale;
+  t: Translations;
+  onToggleStar: (messageId: number) => void;
+  onOpenLightbox: (message: MessageRecord) => void;
+}
+
+export function MessageBubble({
+  message,
+  isSelf,
+  highlighted,
+  mediaOrigin,
+  locale,
+  t,
+  onToggleStar,
+  onOpenLightbox,
+}: MessageBubbleProps) {
+  if (message.is_system) {
+    return (
+      <div className="system-pill" data-seq={message.seq_id}>
+        {message.body}
+      </div>
+    );
+  }
+
+  const cleanBody = sanitizeMessageBody(message.body, message.media_filename);
+
+  return (
+    <div
+      data-seq={message.seq_id}
+      className={`msg-row ${isSelf ? "self" : "other"} ${
+        highlighted ? "highlighted" : ""
+      }`}
+    >
+      <div className="msg-bubble">
+        {!isSelf && message.sender_name && (
+          <div
+            className="msg-sender"
+            style={{ color: senderColor(message.sender_name) }}
+          >
+            {message.sender_name}
+          </div>
+        )}
+
+        {message.is_empty_placeholder && !message.media_filename && (
+          <div className="view-once-badge">
+            <EyeOff size={14} />
+            <span>{t.viewOnceMedia}</span>
+          </div>
+        )}
+
+        <MediaContent
+          message={message}
+          mediaOrigin={mediaOrigin}
+          t={t}
+          onOpenLightbox={onOpenLightbox}
+        />
+
+        {cleanBody !== "" && <div className="msg-body">{cleanBody}</div>}
+
+        <div className="msg-meta">
+          {message.is_edited && <span className="msg-tag">{t.editedTag}</span>}
+          {message.is_deleted && <span className="msg-tag">{t.deletedTag}</span>}
+          <span>{formatTime(message.timestamp_ms, locale)}</span>
+          <button
+            type="button"
+            className={`star-btn ${message.is_starred ? "starred" : ""}`}
+            title={message.is_starred ? t.unstarMessage : t.starMessage}
+            aria-label={message.is_starred ? t.unstarMessage : t.starMessage}
+            onClick={() => onToggleStar(message.id)}
+          >
+            <Star
+              size={13}
+              fill={message.is_starred ? "currentColor" : "none"}
+            />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

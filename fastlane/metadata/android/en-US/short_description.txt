@@ -1,0 +1,1 @@
+Offline, high-speed WhatsApp chat archive viewer for exported .zip chats.
