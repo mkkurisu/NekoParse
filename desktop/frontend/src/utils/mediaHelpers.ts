@@ -36,3 +36,15 @@ export function buildChatLightboxPool(messages: MessageRecord[]): MessageRecord[
         m.media_type === "video")
   );
 }
+
+export async function isEmptyMediaUrl(url: string): Promise<boolean> {
+  if (!url) {
+    return false;
+  }
+  try {
+    const res = await fetch(url, { method: "HEAD" });
+    return res.status === 422 || res.headers.get("X-NekoParse-Error") === "empty-file";
+  } catch {
+    return false;
+  }
+}

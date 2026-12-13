@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -20,10 +21,39 @@ type MediaServer struct {
 	listener   net.Listener
 	srv        *http.Server
 	handler    *media.Handler
+	resolver   media.RootResolver
 	thumbs     *ThumbCache
 	transcoder *TranscodeCache
 	token      string
 	addr       string
+}
+
+const (
+	mediaErrorHeader    = "X-NekoParse-Error"
+	mediaErrorEmptyFile = "empty-file"
+)
+
+var errEmptyMediaFile = errors.New("media file is empty (0 bytes)")
+
+func writeEmptyMediaError(w http.ResponseWriter) {
+	w.Header().Set(mediaErrorHeader, mediaErrorEmptyFile)
+	http.Error(w, "empty media file", http.StatusUnprocessableEntity)
+}
+
+func isEmptyMediaFile(resolver media.RootResolver, chatID, filename string) bool {
+	if resolver == nil {
+		return false
+	}
+	root, err := resolver.GetMediaRoot(chatID)
+	if err != nil {
+		return false
+	}
+	targetPath, ok := media.ResolveSafeFile(root, filename)
+	if !ok {
+		return false
+	}
+	st, err := os.Stat(targetPath)
+	return err == nil && !st.IsDir() && st.Size() == 0
 }
 
 // NewMediaServer starts an ephemeral loopback HTTP Range media, thumbnail, and transcode server.
@@ -43,6 +73,7 @@ func NewMediaServer(resolver media.RootResolver, thumbs *ThumbCache, transcoder 
 	ms := &MediaServer{
 		listener:   ln,
 		handler:    h,
+		resolver:   resolver,
 		thumbs:     thumbs,
 		transcoder: transcoder,
 		token:      token,
@@ -95,6 +126,12 @@ func (m *MediaServer) routes() http.Handler {
 			return
 		}
 		if subPath, ok := stripTokenPrefix(r.URL.Path, "/m/", m.token); ok {
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				if chatID, filename, valid := parseThumbRoute(subPath); valid && isEmptyMediaFile(m.resolver, chatID, filename) {
+					writeEmptyMediaError(w)
+					return
+				}
+			}
 			cloned := r.Clone(r.Context())
 			cloned.URL.Path = subPath
 			m.handler.ServeHTTP(w, cloned)
@@ -137,5 +174,5 @@ func setCORSHeaders(w http.ResponseWriter) {
 	h.Set("Access-Control-Allow-Origin", "*")
 	h.Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
 	h.Set("Access-Control-Allow-Headers", "Range, Content-Type")
-	h.Set("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges")
+	h.Set("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges, X-NekoParse-Error")
 }

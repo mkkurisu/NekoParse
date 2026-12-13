@@ -223,6 +223,7 @@ export function App() {
       <ImportProgressBanner
         progress={ws.importProgress}
         error={ws.importError}
+        lowEndMode={settings.lowEndMode}
         t={t}
         onDismissError={() => ws.setImportError(null)}
       />

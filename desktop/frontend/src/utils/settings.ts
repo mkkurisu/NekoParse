@@ -106,4 +106,5 @@ export function applyThemeToDOM(settings: AppSettings): void {
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
   root.style.setProperty("--accent-rgb", `${r}, ${g}, ${b}`);
+  root.style.setProperty("--accent-soft", `rgba(${r}, ${g}, ${b}, 0.45)`);
 }

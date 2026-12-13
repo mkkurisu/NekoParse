@@ -76,6 +76,8 @@ export const tr: Translations = {
   videoCodecFallback: "Bu video tarayıcıda desteklenmeyen bir kodekle (örn. HEVC/H.265) kodlanmış. Sistem oynatıcısında açabilir veya uygulama içi oynatma ve video kapak fotoğrafları için ücretsiz ffmpeg.exe dosyasını uygulamanın yanına koyabilir ya da sistem PATH'ine kurabilirsiniz.",
   videoTranscoding: "Video uyumlu formata dönüştürülüyor...",
   mediaFileMissingDetail: "Dosya okunamadı veya taşınmış olabilir.",
+  mediaEmptyFileDetail: "Bu medya dosyası boş (0 B). WhatsApp dışa aktarımında eksik veya bozuk oluşturulmuş.",
+  mascotAlt: "Zippi the Neko",
   pollBadge: "Anket",
   pollVotes: "{count} oy",
   videoPreviewLabel: "Video",

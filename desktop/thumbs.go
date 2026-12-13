@@ -156,11 +156,20 @@ func (tc *ThumbCache) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if serveCachedThumb(w, r, cachePath, filename) {
 		return
 	}
+	if isEmptyMediaFile(tc.resolver, chatID, filename) {
+		writeEmptyMediaError(w)
+		return
+	}
 	if tc.ffmpegPath == "" || tc.resolver == nil {
 		http.NotFound(w, r)
 		return
 	}
-	if err := tc.ensureFFmpegThumb(chatID, filename, cachePath); err != nil || !serveCachedThumb(w, r, cachePath, filename) {
+	err := tc.ensureFFmpegThumb(chatID, filename, cachePath)
+	if errors.Is(err, errEmptyMediaFile) {
+		writeEmptyMediaError(w)
+		return
+	}
+	if err != nil || !serveCachedThumb(w, r, cachePath, filename) {
 		http.NotFound(w, r)
 	}
 }

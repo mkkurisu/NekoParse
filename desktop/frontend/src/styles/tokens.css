@@ -4,6 +4,7 @@
 
   --accent: #3b82f6;
   --accent-rgb: 59, 130, 246;
+  --accent-soft: rgba(var(--accent-rgb), 0.45);
 
   --radius-sm: 8px;
   --radius-md: 12px;

@@ -27,6 +27,9 @@ export async function openMediaExternalWithToast(
     await desktopClient.openMediaExternal(chatId, filename);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    emitToast(formatMessage(t.openMediaError, { name: filename, error: detail }));
+    const msg = detail.includes("media file is empty (0 bytes)")
+      ? t.mediaEmptyFileDetail
+      : formatMessage(t.openMediaError, { name: filename, error: detail });
+    emitToast(msg);
   }
 }

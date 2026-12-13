@@ -42,6 +42,10 @@ func (tc *ThumbCache) ensureFFmpegThumb(chatID, filename, cachePath string) erro
 		job.err = errors.New("invalid media path")
 		return job.err
 	}
+	if st, statErr := os.Stat(srcPath); statErr == nil && !st.IsDir() && st.Size() == 0 {
+		job.err = errEmptyMediaFile
+		return job.err
+	}
 	if err := os.MkdirAll(filepath.Dir(cachePath), 0o755); err != nil {
 		job.err = err
 		return err

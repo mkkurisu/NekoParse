@@ -108,3 +108,54 @@ func TestMediaServerAuthAndRange(t *testing.T) {
 		t.Fatalf("missing CORS allow-origin header")
 	}
 }
+
+func TestMediaServerZeroByteGuard(t *testing.T) {
+	dir := t.TempDir()
+	emptyName := "VID-EMPTY.mp4"
+	if err := os.WriteFile(filepath.Join(dir, emptyName), nil, 0o644); err != nil {
+		t.Fatalf("write empty file: %v", err)
+	}
+
+	resolver := stubRootResolver{roots: map[string]string{"chat1": dir}}
+	thumbs := NewThumbCache(filepath.Join(t.TempDir(), "thumbs"), resolver)
+	thumbs.ffmpegPath = "ffmpeg-should-not-run"
+	transcoder := NewTranscodeCache(filepath.Join(t.TempDir(), "transcode"), resolver)
+	transcoder.ffmpegPath = "ffmpeg-should-not-run"
+
+	ms, err := NewMediaServer(resolver, thumbs, transcoder)
+	if err != nil {
+		t.Fatalf("NewMediaServer: %v", err)
+	}
+	defer ms.Close()
+
+	client := &http.Client{}
+	mediaURL := ms.Origin() + "/chat1/" + emptyName
+	thumbURL := strings.Replace(ms.Origin(), "/m/", "/t/", 1) + "/chat1/" + emptyName
+	txURL := strings.Replace(ms.Origin(), "/m/", "/v/", 1) + "/chat1/" + emptyName
+
+	for _, tc := range []struct {
+		method string
+		url    string
+	}{
+		{http.MethodGet, mediaURL},
+		{http.MethodHead, mediaURL},
+		{http.MethodGet, thumbURL},
+		{http.MethodGet, txURL},
+	} {
+		req, _ := http.NewRequest(tc.method, tc.url, nil)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.url, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Fatalf("%s %s: expected 422, got %d", tc.method, tc.url, resp.StatusCode)
+		}
+		if got := resp.Header.Get(mediaErrorHeader); got != mediaErrorEmptyFile {
+			t.Fatalf("%s %s: expected %s=%q, got %q", tc.method, tc.url, mediaErrorHeader, mediaErrorEmptyFile, got)
+		}
+		if expose := resp.Header.Get("Access-Control-Expose-Headers"); !strings.Contains(expose, mediaErrorHeader) {
+			t.Fatalf("%s %s: Access-Control-Expose-Headers %q missing %s", tc.method, tc.url, expose, mediaErrorHeader)
+		}
+	}
+}

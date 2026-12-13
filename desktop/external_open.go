@@ -44,5 +44,8 @@ func resolveExternalMediaPath(database *db.Database, chatID, filename string) (s
 	if st.IsDir() {
 		return "", errors.New("media path points to a directory")
 	}
+	if st.Size() == 0 {
+		return "", errEmptyMediaFile
+	}
 	return targetPath, nil
 }

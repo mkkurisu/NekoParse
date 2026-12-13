@@ -76,6 +76,8 @@ export const en: Translations = {
   videoCodecFallback: "This video uses a codec unsupported by the built-in player (e.g., HEVC/H.265). You can open it in your system player, or place free ffmpeg.exe next to the app or install FFmpeg on your system PATH for in-app playback and video thumbnails.",
   videoTranscoding: "Converting video to a compatible format...",
   mediaFileMissingDetail: "The file could not be read or may have been moved.",
+  mediaEmptyFileDetail: "This media file is empty (0 B). It was created incomplete or corrupted in the WhatsApp export.",
+  mascotAlt: "Zippi the Neko",
   pollBadge: "Poll",
   pollVotes: "{count} votes",
   videoPreviewLabel: "Video",

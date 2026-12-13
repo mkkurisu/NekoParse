@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -77,5 +78,13 @@ func TestResolveExternalMediaPath(t *testing.T) {
 		if _, err := resolveExternalMediaPath(d, "chat-ext", name); err == nil {
 			t.Errorf("expected error for %q", name)
 		}
+	}
+
+	emptyFile := filepath.Join(mediaDir, "EMPTY.mp4")
+	if err := os.WriteFile(emptyFile, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resolveExternalMediaPath(d, "chat-ext", "EMPTY.mp4"); !errors.Is(err, errEmptyMediaFile) {
+		t.Fatalf("expected errEmptyMediaFile for 0-byte file, got %v", err)
 	}
 }

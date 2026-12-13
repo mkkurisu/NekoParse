@@ -4,10 +4,10 @@ import { desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import { formatDateHeading } from "../utils/format";
-import { isVideoFilename } from "../utils/mediaHelpers";
+import { isEmptyMediaUrl, isVideoFilename } from "../utils/mediaHelpers";
 import { AudioPlayer } from "./AudioPlayer";
 
-export type MediaErrorKind = "codec" | "missing" | null;
+export type MediaErrorKind = "codec" | "missing" | "empty" | null;
 type FallbackPhase = "none" | "converting" | "ready" | "failed";
 
 let ffmpegCheckPromise: Promise<boolean> | null = null;
@@ -72,20 +72,34 @@ export function LightboxStageContent({
   const isVideo = current.media_type === "video" || isMp4Gif;
 
   if (mediaError) {
+    const detail =
+      mediaError === "empty"
+        ? t.mediaEmptyFileDetail
+        : mediaError === "codec"
+          ? t.videoCodecFallback
+          : t.mediaFileMissingDetail;
     return (
       <div className="lightbox-error" onClick={(e) => e.stopPropagation()}>
         <span style={{ fontWeight: 600 }}>{t.mediaUnavailable}</span>
-        <span className="lightbox-error-detail">
-          {mediaError === "codec" ? t.videoCodecFallback : t.mediaFileMissingDetail}
-        </span>
+        <span className="lightbox-error-detail">{detail}</span>
         <span style={{ fontSize: 12, opacity: 0.75, wordBreak: "break-all" }}>{filename}</span>
-        <button type="button" className="btn btn-accent" onClick={onOpenExternal}>
-          <ExternalLink size={15} />
-          <span>{t.openInSystemPlayer}</span>
-        </button>
+        {mediaError !== "empty" && (
+          <button type="button" className="btn btn-accent" onClick={onOpenExternal}>
+            <ExternalLink size={15} />
+            <span>{t.openInSystemPlayer}</span>
+          </button>
+        )}
       </div>
     );
   }
+
+  const handleMediaLoadError = () => {
+    void isEmptyMediaUrl(url).then((isEmpty) => {
+      if (!unmountingRef.current) {
+        onError(isEmpty ? "empty" : "missing");
+      }
+    });
+  };
 
   if (isAudio) {
     return (
@@ -100,7 +114,7 @@ export function LightboxStageContent({
           <span>{current.sender_name ?? ""}</span>
           <span>{formatDateHeading(current.date_key, locale)}</span>
         </div>
-        <AudioPlayer key={current.id} src={url} t={t} autoPlay />
+        <AudioPlayer key={current.id} src={url} t={t} autoPlay onError={handleMediaLoadError} />
       </div>
     );
   }
@@ -135,6 +149,21 @@ export function LightboxStageContent({
     }
     const code = el.error?.code ?? 0;
     const isCodec = code === 3 || code === 4;
+    if (fallbackPhase === "none") {
+      void isEmptyMediaUrl(url).then((isEmpty) => {
+        if (unmountingRef.current) {
+          return;
+        }
+        if (isEmpty) {
+          onError("empty");
+        } else if (isCodec) {
+          triggerCodecFallback();
+        } else {
+          onError("missing");
+        }
+      });
+      return;
+    }
     if (isCodec) {
       triggerCodecFallback();
       return;
@@ -202,7 +231,7 @@ export function LightboxStageContent({
         cursor: zoom > 1 ? "grab" : "zoom-in",
       }}
       onClick={(e) => e.stopPropagation()}
-      onError={() => onError("missing")}
+      onError={handleMediaLoadError}
       onDoubleClick={(e) => {
         e.stopPropagation();
         onToggleDoubleClickZoom();

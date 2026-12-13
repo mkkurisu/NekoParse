@@ -136,7 +136,7 @@ html[data-low-end="true"] .modal-dialog {
   position: fixed;
   right: 18px;
   bottom: 18px;
-  width: min(340px, calc(100vw - 36px));
+  width: min(360px, calc(100vw - 36px));
   padding: 12px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);
@@ -146,6 +146,51 @@ html[data-low-end="true"] .modal-dialog {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.import-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.import-banner-mascot {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+html:not([data-theme="clean-light"]) .import-banner-mascot {
+  filter: drop-shadow(0 0 6px var(--accent-soft));
+}
+
+html[data-low-end="true"] .import-banner-mascot {
+  filter: none;
+}
+
+.import-banner-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.import-banner-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.import-banner-label {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 html[data-low-end="true"] .import-banner,

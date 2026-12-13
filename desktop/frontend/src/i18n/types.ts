@@ -69,6 +69,8 @@ export interface Translations {
   videoCodecFallback: string;
   videoTranscoding: string;
   mediaFileMissingDetail: string;
+  mediaEmptyFileDetail: string;
+  mascotAlt: string;
   pollBadge: string;
   pollVotes: string;
   videoPreviewLabel: string;

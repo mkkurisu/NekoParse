@@ -79,6 +79,10 @@ func (tc *TranscodeCache) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid transcode path", http.StatusBadRequest)
 		return
 	}
+	if isEmptyMediaFile(tc.resolver, chatID, filename) {
+		writeEmptyMediaError(w)
+		return
+	}
 	if !tc.Available() || tc.resolver == nil {
 		http.NotFound(w, r)
 		return
@@ -91,7 +95,12 @@ func (tc *TranscodeCache) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if serveCachedMP4(w, r, outPath, filename) {
 		return
 	}
-	if err := tc.ensureTranscoded(chatID, filename, outPath); err != nil || !serveCachedMP4(w, r, outPath, filename) {
+	err := tc.ensureTranscoded(chatID, filename, outPath)
+	if errors.Is(err, errEmptyMediaFile) {
+		writeEmptyMediaError(w)
+		return
+	}
+	if err != nil || !serveCachedMP4(w, r, outPath, filename) {
 		http.NotFound(w, r)
 	}
 }
@@ -118,6 +127,8 @@ func (tc *TranscodeCache) ensureTranscoded(chatID, filename, outPath string) err
 	if err == nil {
 		if srcPath, ok := media.ResolveSafeFile(root, filename); !ok {
 			err = errors.New("invalid media path")
+		} else if st, statErr := os.Stat(srcPath); statErr == nil && !st.IsDir() && st.Size() == 0 {
+			err = errEmptyMediaFile
 		} else if err = os.MkdirAll(filepath.Dir(outPath), 0o755); err == nil {
 			err = tc.runTranscode(srcPath, outPath)
 		}

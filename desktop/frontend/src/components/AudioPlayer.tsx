@@ -9,9 +9,10 @@ interface AudioPlayerProps {
   src: string;
   t: Translations;
   autoPlay?: boolean;
+  onError?: () => void;
 }
 
-export function AudioPlayer({ src, t, autoPlay = false }: AudioPlayerProps) {
+export function AudioPlayer({ src, t, autoPlay = false, onError }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -83,6 +84,7 @@ export function AudioPlayer({ src, t, autoPlay = false }: AudioPlayerProps) {
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => syncDuration(e.currentTarget)}
         onDurationChange={(e) => syncDuration(e.currentTarget)}
+        onError={onError}
       />
       <button
         type="button"
