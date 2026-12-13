@@ -4,4 +4,4 @@ package main
 
 import "os/exec"
 
-func configureThumbCmd(_ *exec.Cmd) {}
+func hideCmdWindow(_ *exec.Cmd) {}

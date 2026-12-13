@@ -58,6 +58,11 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS idx_messages_chat_date ON messages(chat_id, date_key, seq_id);
 CREATE INDEX IF NOT EXISTS idx_messages_chat_media ON messages(chat_id, media_type, seq_id);
 
+CREATE TABLE IF NOT EXISTS app_meta (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
 	body,
 	content='messages',

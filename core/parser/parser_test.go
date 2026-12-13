@@ -3,6 +3,7 @@ package parser
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mkkurisu/NekoParse/core/models"
 )
@@ -80,5 +81,31 @@ func TestParserRealWorldEdgeCases(t *testing.T) {
 	}
 	if got[13].MediaFilename != "VID-20260615-WA0003.mp4" || got[13].MediaType != models.MediaVideo || got[13].Body != "Klip başlığı" {
 		t.Fatalf("DE video caption failed: %+v", got[13])
+	}
+}
+
+func TestParseWallClockTimestampsUTC(t *testing.T) {
+	transcript := "23.09.2025 17:46 - \u200e+90 543\u202f267\u202f97\u202f80: Line1\n\nLine2\n\n" +
+		"23.09.2025 23:43 - Bob: Late\n"
+
+	var got []models.ParsedMessage
+	_, err := ParseReader(strings.NewReader(transcript), nil, func(m models.ParsedMessage) error {
+		got = append(got, m)
+		return nil
+	})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("ParseReader failed: len=%d err=%v", len(got), err)
+	}
+	if got0 := time.UnixMilli(got[0].TimestampMs).UTC().Format("2006-01-02 15:04"); got0 != "2025-09-23 17:46" || got[0].DateKey != "2025-09-23" {
+		t.Fatalf("msg[0] wall-clock shift: formatted=%s dateKey=%s", got0, got[0].DateKey)
+	}
+	if got1 := time.UnixMilli(got[1].TimestampMs).UTC().Format("2006-01-02 15:04"); got1 != "2025-09-23 23:43" || got[1].DateKey != "2025-09-23" {
+		t.Fatalf("msg[1] wall-clock shift: formatted=%s dateKey=%s", got1, got[1].DateKey)
+	}
+	if got[0].Sender != "+90 543 267 97 80" {
+		t.Fatalf("sender normalization failed: %q", got[0].Sender)
+	}
+	if got[0].Body != "Line1\n\nLine2" {
+		t.Fatalf("trailing blank line trim failed: %q", got[0].Body)
 	}
 }

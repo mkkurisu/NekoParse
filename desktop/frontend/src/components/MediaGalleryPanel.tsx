@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopClient } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
-import type { GalleryCategory, Locale, MessageRecord, Participant } from "../types/models";
+import type { GalleryCategory, Locale, MediaSenderCount, MessageRecord } from "../types/models";
 import { formatNumber } from "../utils/format";
 import type { LightboxLoadMoreResult, LightboxPagination } from "../utils/mediaHelpers";
 import { GalleryListRow, GalleryVisualTile } from "./MediaGalleryItem";
@@ -12,7 +12,6 @@ const GALLERY_PAGE_SIZE = 48;
 
 interface MediaGalleryPanelProps {
   chatId: string;
-  participants: Participant[];
   mediaOrigin: string;
   locale: Locale;
   t: Translations;
@@ -26,7 +25,6 @@ interface MediaGalleryPanelProps {
 
 export function MediaGalleryPanel({
   chatId,
-  participants,
   mediaOrigin,
   locale,
   t,
@@ -35,12 +33,14 @@ export function MediaGalleryPanel({
 }: MediaGalleryPanelProps) {
   const [category, setCategory] = useState<GalleryCategory>("image");
   const [senderId, setSenderId] = useState<number>(0);
+  const [mediaSenders, setMediaSenders] = useState<MediaSenderCount[]>([]);
   const [items, setItems] = useState<MessageRecord[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failedIds, setFailedIds] = useState<Record<number, true>>({});
   const reqIdRef = useRef(0);
+  const sendersReqRef = useRef(0);
   const stateRef = useRef({ chatId, category, senderId, items, hasMore, loading });
   stateRef.current = { chatId, category, senderId, items, hasMore, loading };
 
@@ -69,7 +69,26 @@ export function MediaGalleryPanel({
 
   useEffect(() => {
     setSenderId(0);
+    setMediaSenders([]);
   }, [chatId]);
+
+  useEffect(() => {
+    const reqId = ++sendersReqRef.current;
+    void desktopClient
+      .listMediaSenders(chatId, category)
+      .then((list) => {
+        if (reqId !== sendersReqRef.current) {
+          return;
+        }
+        setMediaSenders(list);
+        setSenderId((prev) => (prev !== 0 && !list.some((s) => s.id === prev) ? 0 : prev));
+      })
+      .catch(() => {
+        if (reqId === sendersReqRef.current) {
+          setMediaSenders([]);
+        }
+      });
+  }, [category, chatId]);
 
   useEffect(() => {
     setItems([]);
@@ -112,9 +131,9 @@ export function MediaGalleryPanel({
         ))}
       </div>
 
-      {participants.length > 0 && (
+      {mediaSenders.length > 0 && (
         <div className="gallery-sender-bar">
-          {participants.length <= 4 ? (
+          {mediaSenders.length <= 4 ? (
             <div className="gallery-sender-pills">
               <button
                 type="button"
@@ -123,17 +142,20 @@ export function MediaGalleryPanel({
               >
                 {t.allSenders}
               </button>
-              {participants.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  title={p.name}
-                  className={`gallery-sender-pill ${senderId === p.id ? "active" : ""}`}
-                  onClick={() => setSenderId(p.id)}
-                >
-                  {p.name}
-                </button>
-              ))}
+              {mediaSenders.map((s) => {
+                const label = `${s.name} (${formatNumber(s.media_count, locale)})`;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    title={label}
+                    className={`gallery-sender-pill ${senderId === s.id ? "active" : ""}`}
+                    onClick={() => setSenderId(s.id)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           ) : (
             <select
@@ -143,9 +165,9 @@ export function MediaGalleryPanel({
               onChange={(e) => setSenderId(Number(e.target.value))}
             >
               <option value={0}>{t.allSenders}</option>
-              {participants.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
+              {mediaSenders.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({formatNumber(s.media_count, locale)})
                 </option>
               ))}
             </select>
@@ -174,9 +196,7 @@ export function MediaGalleryPanel({
               mediaOrigin={mediaOrigin}
               broken={Boolean(failedIds[msg.id])}
               t={t}
-              onImageError={(id) =>
-                setFailedIds((prev) => ({ ...prev, [id]: true }))
-              }
+              onImageError={(id) => setFailedIds((prev) => ({ ...prev, [id]: true }))}
               onOpen={openWithPagination}
               onJump={onJumpToSeq}
             />

@@ -118,6 +118,12 @@ type Participant struct {
 	MessageCount int64  `json:"message_count"`
 }
 
+type MediaSenderCount struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	MediaCount int64  `json:"media_count"`
+}
+
 type MessageRecord struct {
 	ID                 int64      `json:"id"`
 	ChatID             string     `json:"chat_id"`

@@ -201,6 +201,11 @@ func (d *Database) DeleteChat(chatID, managedChatsDir string) error {
 			return err
 		}
 	}
+	if _, err := tx.Exec(`DELETE FROM app_meta WHERE key = ?`, "mp4_classify_v2:"+chatID); err != nil {
+		_ = tx.Rollback()
+		d.mu.Unlock()
+		return err
+	}
 	if _, err := tx.Exec(ftsTriggersDDL); err != nil {
 		_ = tx.Rollback()
 		d.mu.Unlock()

@@ -5,6 +5,7 @@ import type {
   GalleryPage,
   ImportProgress,
   ImportSummary,
+  MediaSenderCount,
   MessageRecord,
   PageQuery,
   PageResult,
@@ -38,6 +39,8 @@ interface WailsAppAPI {
     limit: number,
     offset: number
   ): Promise<GalleryPage>;
+  ListMediaSenders(chatID: string, category: string): Promise<MediaSenderCount[]>;
+  HasSystemFFmpeg(): Promise<boolean>;
   OpenMediaExternal(chatID: string, filename: string): Promise<void>;
   SaveVideoThumb(chatID: string, filename: string, base64Jpeg: string): Promise<void>;
 }
@@ -78,6 +81,15 @@ export function buildThumbUrl(chatId: string, filename: string, mediaOrigin: str
     return "";
   }
   const base = trimmed.replace(/\/m\/([^/]+)$/, "/t/$1");
+  return `${base}/${encodeURIComponent(chatId)}/${encodeURIComponent(filename)}`;
+}
+
+export function buildTranscodeUrl(chatId: string, filename: string, mediaOrigin: string): string {
+  const trimmed = mediaOrigin.replace(/\/+$/, "");
+  if (!trimmed) {
+    return "";
+  }
+  const base = trimmed.replace(/\/m\/([^/]+)$/, "/v/$1");
   return `${base}/${encodeURIComponent(chatId)}/${encodeURIComponent(filename)}`;
 }
 
@@ -122,6 +134,9 @@ export const desktopClient = {
     limit: number,
     offset: number
   ) => app().ListMediaGallery(chatId, category, senderId, limit, offset),
+  listMediaSenders: (chatId: string, category: GalleryCategory | "") =>
+    app().ListMediaSenders(chatId, category),
+  hasSystemFFmpeg: () => app().HasSystemFFmpeg(),
   openMediaExternal: (chatId: string, filename: string) =>
     app().OpenMediaExternal(chatId, filename),
   saveVideoThumb: (chatId: string, filename: string, base64Jpeg: string) =>

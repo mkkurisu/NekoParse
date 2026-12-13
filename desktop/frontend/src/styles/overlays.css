@@ -4,9 +4,10 @@
   background: rgba(0, 0, 0, 0.65);
   backdrop-filter: var(--blur-surface);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 18px;
+  overflow-y: auto;
+  padding: 16px;
   z-index: 40;
 }
 
@@ -16,7 +17,8 @@ html[data-low-end="true"] .modal-backdrop {
 
 .modal-dialog {
   width: min(500px, 100%);
-  max-height: min(86vh, 520px);
+  margin: auto;
+  max-height: calc(100vh - 32px);
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -31,6 +33,11 @@ html[data-low-end="true"] .modal-dialog {
 }
 
 .modal-header {
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: inherit;
   padding: 13px 16px;
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
@@ -40,7 +47,7 @@ html[data-low-end="true"] .modal-dialog {
 }
 
 .modal-body {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   padding: 14px 16px;

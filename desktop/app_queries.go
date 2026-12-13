@@ -30,6 +30,9 @@ func (a *App) DeleteChat(chatID string) error {
 	if a.thumbs != nil {
 		_ = a.thumbs.DeleteChat(chatID)
 	}
+	if a.transcoder != nil {
+		_ = a.transcoder.DeleteChat(chatID)
+	}
 	return nil
 }
 
@@ -130,6 +133,29 @@ func (a *App) ListMediaGallery(chatID, category string, senderID int64, limit, o
 		a.ensureChatGIFBackfill(database, chatID)
 	}
 	return database.ListMediaGallery(chatID, catPtr, senderID, limit, offset)
+}
+
+// ListMediaSenders returns senders with media in the chat (optionally scoped to category), sorted by media count descending.
+func (a *App) ListMediaSenders(chatID, category string) ([]models.MediaSenderCount, error) {
+	database, err := a.requireDB()
+	if err != nil {
+		return nil, err
+	}
+	var catPtr *models.GalleryCategory
+	if strings.TrimSpace(category) != "" {
+		if mt, ok := models.ParseMediaType(category); ok {
+			catPtr = &mt
+		}
+	}
+	if catPtr == nil || *catPtr == models.MediaGif || *catPtr == models.MediaVideo {
+		a.ensureChatGIFBackfill(database, chatID)
+	}
+	return database.ListMediaSenders(chatID, catPtr)
+}
+
+// HasSystemFFmpeg reports whether an optional system ffmpeg binary is available on PATH.
+func (a *App) HasSystemFFmpeg() bool {
+	return a.transcoder != nil && a.transcoder.Available()
 }
 
 // SaveVideoThumb persists a frontend-captured JPEG poster frame to disk.

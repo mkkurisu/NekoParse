@@ -117,3 +117,20 @@ func TestImportZipReaderStagesAndZipSlip(t *testing.T) {
 		t.Fatalf("expected zip-slip error")
 	}
 }
+
+func TestDeriveTitleCleaning(t *testing.T) {
+	cases := []struct {
+		src, txt, want string
+	}{
+		{"\u200eAhmet  Yılmaz ile WhatsApp Sohbeti.zip", "_chat.txt", "Ahmet Yılmaz"},
+		{"WhatsApp Chat with  Team  Alpha.zip", "_chat.txt", "Team Alpha"},
+		{"WhatsApp-Chat mit Max.zip", "_chat.txt", "Max"},
+		{"_chat.zip", "WhatsApp Chat - Ada.txt", "Ada"},
+		{"_chat.zip", "_chat.txt", "WhatsApp Chat"},
+	}
+	for _, tc := range cases {
+		if got := deriveTitle(tc.src, tc.txt); got != tc.want {
+			t.Errorf("deriveTitle(%q, %q) = %q, want %q", tc.src, tc.txt, got, tc.want)
+		}
+	}
+}

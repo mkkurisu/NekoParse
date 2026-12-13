@@ -7,6 +7,6 @@ import (
 	"syscall"
 )
 
-func configureThumbCmd(cmd *exec.Cmd) {
+func hideCmdWindow(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 }

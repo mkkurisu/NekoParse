@@ -16,7 +16,7 @@ func TestThumbCacheAndRoute(t *testing.T) {
 	tc := NewThumbCache(thumbsDir, stubRootResolver{roots: map[string]string{}})
 	tc.ffmpegPath = ""
 
-	ms, err := NewMediaServer(stubRootResolver{roots: map[string]string{}}, tc)
+	ms, err := NewMediaServer(stubRootResolver{roots: map[string]string{}}, tc, nil)
 	if err != nil {
 		t.Fatalf("NewMediaServer: %v", err)
 	}

@@ -184,7 +184,6 @@ export function App() {
             {activeChat && activeDrawer === "gallery" && (
               <MediaGalleryPanel
                 chatId={activeChat.id}
-                participants={ws.participants}
                 mediaOrigin={ws.mediaOrigin}
                 locale={settings.locale}
                 t={t}

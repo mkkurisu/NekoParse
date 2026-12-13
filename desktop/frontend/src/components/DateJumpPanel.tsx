@@ -5,11 +5,7 @@ import { formatMessage, type Translations } from "../i18n";
 import type { DateCount, Locale } from "../types/models";
 import { formatNumber } from "../utils/format";
 
-const LOCALE_TAGS: Record<Locale, string> = {
-  tr: "tr-TR",
-  en: "en-US",
-  de: "de-DE",
-};
+const LOCALE_TAGS: Record<Locale, string> = { tr: "tr-TR", en: "en-US", de: "de-DE" };
 
 interface MonthSummary {
   month: number;
@@ -24,21 +20,14 @@ interface DateJumpPanelProps {
   onJumpToSeq: (seq: number) => void;
 }
 
-export function DateJumpPanel({
-  chatId,
-  locale,
-  t,
-  onJumpToSeq,
-}: DateJumpPanelProps) {
+export function DateJumpPanel({ chatId, locale, t, onJumpToSeq }: DateJumpPanelProps) {
   const [dates, setDates] = useState<DateCount[]>([]);
-  const [monthCursor, setMonthCursor] = useState<{ year: number; month: number }>(
-    () => {
-      const now = new Date();
-      return { year: now.getFullYear(), month: now.getMonth() };
-    }
-  );
+  const [monthCursor, setMonthCursor] = useState<{ year: number; month: number }>(() => {
+    const now = new Date();
+    return { year: now.getUTCFullYear(), month: now.getUTCMonth() };
+  });
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerYear, setPickerYear] = useState<number>(() => new Date().getFullYear());
+  const [pickerYear, setPickerYear] = useState<number>(() => new Date().getUTCFullYear());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -96,8 +85,7 @@ export function DateJumpPanel({
     const years = Array.from(yMap.keys()).sort((a, b) => a - b);
     const sortedMonths = new Map<number, MonthSummary[]>();
     for (const y of years) {
-      const list = Array.from(yMap.get(y)!.values()).sort((a, b) => a.month - b.month);
-      sortedMonths.set(y, list);
+      sortedMonths.set(y, Array.from(yMap.get(y)!.values()).sort((a, b) => a.month - b.month));
     }
     return { dateMap: map, availableYears: years, monthsByYear: sortedMonths };
   }, [dates]);
@@ -105,31 +93,28 @@ export function DateJumpPanel({
   if (loading) {
     return <div style={{ color: "var(--text-muted)" }}>{t.loading}</div>;
   }
-
   if (dates.length === 0) {
     return <div style={{ color: "var(--text-muted)" }}>{t.noDates}</div>;
   }
 
   const { year, month } = monthCursor;
-  const firstDay = new Date(year, month, 1);
-  const leadingBlanks = (firstDay.getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
+  const firstDay = new Date(Date.UTC(year, month, 1));
+  const leadingBlanks = (firstDay.getUTCDay() + 6) % 7;
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const monthLabel = new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
     year: "numeric",
     month: "long",
+    timeZone: "UTC",
   }).format(firstDay);
 
   const shiftMonth = (delta: number) => {
-    const next = new Date(year, month + delta, 1);
-    setMonthCursor({ year: next.getFullYear(), month: next.getMonth() });
+    const next = new Date(Date.UTC(year, month + delta, 1));
+    setMonthCursor({ year: next.getUTCFullYear(), month: next.getUTCMonth() });
   };
 
   const togglePicker = () => {
     if (!pickerOpen) {
-      const targetYear = monthsByYear.has(year)
-        ? year
-        : availableYears[availableYears.length - 1] ?? year;
+      const targetYear = monthsByYear.has(year) ? year : availableYears[availableYears.length - 1] ?? year;
       setPickerYear(targetYear);
     }
     setPickerOpen((prev) => !prev);
@@ -140,32 +125,14 @@ export function DateJumpPanel({
   return (
     <>
       <div className="calendar-header">
-        <button
-          type="button"
-          className="icon-btn"
-          title={t.prevMonth}
-          aria-label={t.prevMonth}
-          onClick={() => shiftMonth(-1)}
-        >
+        <button type="button" className="icon-btn" title={t.prevMonth} aria-label={t.prevMonth} onClick={() => shiftMonth(-1)}>
           <ChevronLeft size={16} />
         </button>
-        <button
-          type="button"
-          className="cal-month-trigger"
-          title={t.selectMonthYear}
-          aria-expanded={pickerOpen}
-          onClick={togglePicker}
-        >
+        <button type="button" className="cal-month-trigger" title={t.selectMonthYear} aria-expanded={pickerOpen} onClick={togglePicker}>
           <span>{monthLabel}</span>
           {pickerOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
-        <button
-          type="button"
-          className="icon-btn"
-          title={t.nextMonth}
-          aria-label={t.nextMonth}
-          onClick={() => shiftMonth(1)}
-        >
+        <button type="button" className="icon-btn" title={t.nextMonth} aria-label={t.nextMonth} onClick={() => shiftMonth(1)}>
           <ChevronRight size={16} />
         </button>
       </div>
@@ -188,7 +155,8 @@ export function DateJumpPanel({
             {activeYearMonths.map((info) => {
               const label = new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
                 month: "long",
-              }).format(new Date(pickerYear, info.month, 1));
+                timeZone: "UTC",
+              }).format(new Date(Date.UTC(pickerYear, info.month, 1)));
               const isCurrent = pickerYear === year && info.month === month;
               return (
                 <button
@@ -224,9 +192,7 @@ export function DateJumpPanel({
           ))}
           {Array.from({ length: daysInMonth }).map((_, idx) => {
             const day = idx + 1;
-            const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(
-              day
-            ).padStart(2, "0")}`;
+            const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
             const info = dateMap.get(key);
             return (
               <button

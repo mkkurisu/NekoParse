@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { buildMediaUrl, desktopClient } from "../api/desktopClient";
+import { buildMediaUrl, buildTranscodeUrl, desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import type { LightboxLoadMoreResult } from "../utils/mediaHelpers";
@@ -116,6 +116,7 @@ export function Lightbox({
 
   const filename = current.media_filename;
   const url = buildMediaUrl(current.chat_id, filename, mediaOrigin);
+  const transcodeUrl = buildTranscodeUrl(current.chat_id, filename, mediaOrigin);
   const isZoomableImage =
     current.media_type !== "audio" &&
     current.media_type !== "video" &&
@@ -199,6 +200,7 @@ export function Lightbox({
           key={current.id}
           current={current}
           url={url}
+          transcodeUrl={transcodeUrl}
           zoom={zoom}
           pan={pan}
           mediaError={mediaError}

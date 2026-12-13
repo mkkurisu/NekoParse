@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mkkurisu/NekoParse/core/models"
+	"github.com/mkkurisu/NekoParse/core/parser"
 )
 
 // ProgressFunc receives throttled import stage updates.
@@ -67,21 +68,43 @@ func newChatID() (string, error) {
 func deriveTitle(sourceName, txtName string) string {
 	base := strings.TrimSuffix(filepath.Base(sourceName), filepath.Ext(sourceName))
 	txtBase := strings.TrimSuffix(filepath.Base(txtName), filepath.Ext(txtName))
-	candidate := base
-	if candidate == "" || candidate == "." {
-		candidate = txtBase
+	for _, raw := range []string{base, txtBase} {
+		cleaned := cleanChatTitle(raw)
+		if cleaned != "" && !strings.EqualFold(cleaned, "_chat") {
+			return cleaned
+		}
 	}
-	for _, prefix := range []string{"WhatsApp Chat - ", "WhatsApp Sohbet - ", "WhatsApp-Chat mit "} {
-		if strings.HasPrefix(candidate, prefix) {
-			candidate = strings.TrimPrefix(candidate, prefix)
+	return "WhatsApp Chat"
+}
+
+func cleanChatTitle(raw string) string {
+	s := parser.StripInvisibleMarkers(raw)
+	s = strings.ReplaceAll(s, "\u202f", " ")
+	s = strings.ReplaceAll(s, "\u00a0", " ")
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" {
+		return ""
+	}
+	lower := strings.ToLower(s)
+	for _, prefix := range []string{
+		"whatsapp chat with ",
+		"whatsapp chat - ",
+		"whatsapp sohbet - ",
+		"whatsapp-chat mit ",
+	} {
+		if strings.HasPrefix(lower, prefix) {
+			s = strings.TrimSpace(s[len(prefix):])
+			lower = strings.ToLower(s)
 			break
 		}
 	}
-	candidate = strings.TrimSpace(candidate)
-	if candidate == "" || strings.EqualFold(candidate, "_chat") {
-		return "WhatsApp Chat"
+	for _, suffix := range []string{" ile whatsapp sohbeti"} {
+		if strings.HasSuffix(lower, suffix) {
+			s = strings.TrimSpace(s[:len(s)-len(suffix)])
+			break
+		}
 	}
-	return candidate
+	return strings.Join(strings.Fields(s), " ")
 }
 
 type txtCandidate struct {

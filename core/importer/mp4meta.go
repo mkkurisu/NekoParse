@@ -16,10 +16,11 @@ const (
 	maxMP4BoxReadSz = 1024 * 1024
 )
 
-// MP4Meta summarizes duration and audio-track presence from MP4 container headers.
+// MP4Meta summarizes duration, audio-track, and HEVC codec presence from MP4 headers.
 type MP4Meta struct {
 	DurationSec float64
 	HasAudio    bool
+	IsHEVC      bool
 	Valid       bool
 }
 
@@ -56,20 +57,20 @@ func ClassifyMediaFile(mediaRoot, filename string, detected models.MediaType) mo
 	if ext == ".gif" || strings.HasPrefix(base, "gif-") {
 		return models.MediaGif
 	}
-	if detected != models.MediaVideo || (ext != ".mp4" && ext != ".m4v") {
+	if (detected != models.MediaVideo && detected != models.MediaGif) || (ext != ".mp4" && ext != ".m4v") {
 		return detected
 	}
 	if mediaRoot == "" || filename == "" {
-		return detected
+		return models.MediaVideo
 	}
 	meta := InspectMP4File(filepath.Join(mediaRoot, filepath.Base(filename)))
 	if !meta.Valid || meta.DurationSec <= 0 {
-		return detected
+		return models.MediaVideo
 	}
-	if meta.DurationSec <= 5.0 || (!meta.HasAudio && meta.DurationSec <= 6.0) {
+	if !meta.HasAudio && !meta.IsHEVC && meta.DurationSec <= 10.0 {
 		return models.MediaGif
 	}
-	return detected
+	return models.MediaVideo
 }
 
 func scanMP4Boxes(r io.ReadSeeker, start, end int64, depth int, seen *int, meta *MP4Meta) {
@@ -114,12 +115,14 @@ func scanMP4Boxes(r io.ReadSeeker, start, end int64, depth int, seen *int, meta 
 		boxEnd := pos + sz
 
 		switch typ {
-		case "moov", "trak", "mdia":
+		case "moov", "trak", "mdia", "minf", "stbl":
 			scanMP4Boxes(r, payloadStart, boxEnd, depth+1, seen, meta)
 		case "mvhd":
 			parseMVHD(r, payloadStart, boxEnd, meta)
 		case "hdlr":
 			parseHDLR(r, payloadStart, boxEnd, meta)
+		case "stsd":
+			parseSTSD(r, payloadStart, boxEnd, meta)
 		}
 		pos = boxEnd
 	}
@@ -175,5 +178,37 @@ func parseHDLR(r io.ReadSeeker, start, end int64, meta *MP4Meta) {
 	}
 	if string(buf[8:12]) == "soun" {
 		meta.HasAudio = true
+	}
+}
+
+func parseSTSD(r io.ReadSeeker, start, end int64, meta *MP4Meta) {
+	if end-start < 16 {
+		return
+	}
+	var hdr [8]byte
+	if _, err := r.Seek(start, io.SeekStart); err != nil {
+		return
+	}
+	if _, err := io.ReadFull(r, hdr[:]); err != nil {
+		return
+	}
+	entryCount := min(int(binary.BigEndian.Uint32(hdr[4:8])), 32)
+	pos := start + 8
+	for i := 0; i < entryCount && pos+8 <= end; i++ {
+		if _, err := r.Seek(pos, io.SeekStart); err != nil {
+			return
+		}
+		if _, err := io.ReadFull(r, hdr[:]); err != nil {
+			return
+		}
+		sz := int64(binary.BigEndian.Uint32(hdr[0:4]))
+		fourcc := string(hdr[4:8])
+		if fourcc == "hvc1" || fourcc == "hev1" {
+			meta.IsHEVC = true
+		}
+		if sz < 8 || pos+sz > end {
+			return
+		}
+		pos += sz
 	}
 }

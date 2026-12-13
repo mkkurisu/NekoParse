@@ -64,7 +64,10 @@ export interface Translations {
   jumpToMessage: string;
   mediaUnavailable: string;
   videoCodecFallback: string;
+  videoTranscoding: string;
   mediaFileMissingDetail: string;
+  pollBadge: string;
+  pollVotes: string;
   videoPreviewLabel: string;
   gifPreviewLabel: string;
   audioPlay: string;

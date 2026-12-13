@@ -164,3 +164,58 @@ func (d *Database) ListMediaGallery(chatID string, category *models.GalleryCateg
 		HasMore: int64(offset+len(items)) < total,
 	}, nil
 }
+
+// ListMediaSenders returns senders who have media in the chat (optionally scoped to category), sorted by media count descending.
+func (d *Database) ListMediaSenders(chatID string, category *models.GalleryCategory) ([]models.MediaSenderCount, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	var query string
+	args := []any{chatID}
+	switch {
+	case category != nil && *category == models.MediaSticker:
+		query = `
+			SELECT p.id, p.name, COUNT(DISTINCT m.media_filename) AS cnt
+			FROM messages m
+			JOIN participants p ON p.id = m.sender_id
+			WHERE m.chat_id = ? AND m.media_filename IS NOT NULL AND m.media_type = 'sticker'
+			GROUP BY p.id, p.name
+			HAVING cnt > 0
+			ORDER BY cnt DESC, p.name ASC`
+	case category != nil:
+		args = append(args, string(*category))
+		query = `
+			SELECT p.id, p.name, COUNT(*) AS cnt
+			FROM messages m
+			JOIN participants p ON p.id = m.sender_id
+			WHERE m.chat_id = ? AND m.media_filename IS NOT NULL AND m.media_type = ?
+			GROUP BY p.id, p.name
+			HAVING cnt > 0
+			ORDER BY cnt DESC, p.name ASC`
+	default:
+		query = `
+			SELECT p.id, p.name, COUNT(*) AS cnt
+			FROM messages m
+			JOIN participants p ON p.id = m.sender_id
+			WHERE m.chat_id = ? AND m.media_filename IS NOT NULL
+			GROUP BY p.id, p.name
+			HAVING cnt > 0
+			ORDER BY cnt DESC, p.name ASC`
+	}
+
+	rows, err := d.conn.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]models.MediaSenderCount, 0)
+	for rows.Next() {
+		var item models.MediaSenderCount
+		if err := rows.Scan(&item.ID, &item.Name, &item.MediaCount); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}

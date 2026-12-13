@@ -4,6 +4,7 @@ import "./styles/tokens.css";
 import "./styles/themes.css";
 import "./styles/layout.css";
 import "./styles/chat.css";
+import "./styles/poll.css";
 import "./styles/media.css";
 import "./styles/drawer.css";
 import "./styles/gallery.css";

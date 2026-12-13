@@ -96,14 +96,8 @@ export function StarredPanel({
             </div>
             <button
               type="button"
+              className="starred-body"
               onClick={() => onJumpToSeq(msg.seq_id)}
-              style={{
-                border: "none",
-                background: "transparent",
-                padding: 0,
-                textAlign: "left",
-                fontSize: 13,
-              }}
             >
               {isViewOnce ? (
                 <span className="view-once-badge">

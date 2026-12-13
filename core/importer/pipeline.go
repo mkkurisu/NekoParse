@@ -81,6 +81,7 @@ func runParseAndInsert(
 	if err != nil {
 		return models.ImportSummary{}, err
 	}
+	_ = database.SetMeta(mp4ClassifyMetaPrefix+chatID, "1")
 
 	if totalParseAndInsert > bulkRes.DBInsertDuration {
 		parseDur = totalParseAndInsert - bulkRes.DBInsertDuration

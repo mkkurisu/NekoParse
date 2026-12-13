@@ -58,13 +58,68 @@ func foldTurkishRune(r rune) rune {
 	}
 }
 
+func isInvisibleSearchRune(r rune) bool {
+	return r == '\ufeff' ||
+		r == '\u061c' ||
+		(r >= '\u200b' && r <= '\u200f') ||
+		(r >= '\u202a' && r <= '\u202e') ||
+		(r >= '\u2066' && r <= '\u2069')
+}
+
 func foldTurkishStr(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
+		if isInvisibleSearchRune(r) {
+			continue
+		}
+		if r == '\u202f' || r == '\u00a0' {
+			b.WriteByte(' ')
+			continue
+		}
 		b.WriteRune(foldTurkishRune(r))
 	}
 	return b.String()
+}
+
+func compactAlphaNum(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		if isAlphaNum(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func foldTerms(rawTokens []string) []string {
+	folded := make([]string, 0, len(rawTokens))
+	for _, tok := range rawTokens {
+		if f := foldTurkishStr(tok); f != "" {
+			folded = append(folded, f)
+		}
+	}
+	return folded
+}
+
+func senderMatchesTerms(name string, foldedTerms []string) bool {
+	if len(foldedTerms) == 0 {
+		return false
+	}
+	foldedName := foldTurkishStr(name)
+	compactName := compactAlphaNum(foldedName)
+	for _, term := range foldedTerms {
+		if strings.Contains(foldedName, term) {
+			continue
+		}
+		ct := compactAlphaNum(term)
+		if ct != "" && strings.Contains(compactName, ct) {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func buildCharSnippet(body string, foldedTerms []string) string {

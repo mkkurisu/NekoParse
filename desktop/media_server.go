@@ -17,16 +17,17 @@ import (
 
 // MediaServer hosts core/media.Handler on 127.0.0.1:0 behind a per-launch random token.
 type MediaServer struct {
-	listener net.Listener
-	srv      *http.Server
-	handler  *media.Handler
-	thumbs   *ThumbCache
-	token    string
-	addr     string
+	listener   net.Listener
+	srv        *http.Server
+	handler    *media.Handler
+	thumbs     *ThumbCache
+	transcoder *TranscodeCache
+	token      string
+	addr       string
 }
 
-// NewMediaServer starts an ephemeral loopback HTTP Range media and thumbnail server.
-func NewMediaServer(resolver media.RootResolver, thumbs *ThumbCache) (*MediaServer, error) {
+// NewMediaServer starts an ephemeral loopback HTTP Range media, thumbnail, and transcode server.
+func NewMediaServer(resolver media.RootResolver, thumbs *ThumbCache, transcoder *TranscodeCache) (*MediaServer, error) {
 	var raw [16]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		return nil, fmt.Errorf("generate media token: %w", err)
@@ -40,11 +41,12 @@ func NewMediaServer(resolver media.RootResolver, thumbs *ThumbCache) (*MediaServ
 
 	h := media.NewHandler(resolver)
 	ms := &MediaServer{
-		listener: ln,
-		handler:  h,
-		thumbs:   thumbs,
-		token:    token,
-		addr:     ln.Addr().String(),
+		listener:   ln,
+		handler:    h,
+		thumbs:     thumbs,
+		transcoder: transcoder,
+		token:      token,
+		addr:       ln.Addr().String(),
 	}
 	ms.srv = &http.Server{
 		Handler:           ms.routes(),
@@ -102,6 +104,12 @@ func (m *MediaServer) routes() http.Handler {
 			cloned := r.Clone(r.Context())
 			cloned.URL.Path = subPath
 			m.thumbs.ServeHTTP(w, cloned)
+			return
+		}
+		if subPath, ok := stripTokenPrefix(r.URL.Path, "/v/", m.token); ok && m.transcoder != nil {
+			cloned := r.Clone(r.Context())
+			cloned.URL.Path = subPath
+			m.transcoder.ServeHTTP(w, cloned)
 			return
 		}
 		http.NotFound(w, r)

@@ -75,7 +75,7 @@ func (tc *ThumbCache) runFFmpeg(srcPath, outPath, seek string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), thumbFFmpegTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, tc.ffmpegPath, "-v", "error", "-y", "-ss", seek, "-i", srcPath, "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "5", outPath)
-	configureThumbCmd(cmd)
+	hideCmdWindow(cmd)
 	if err := cmd.Run(); err != nil {
 		return false
 	}

@@ -11,6 +11,7 @@ export function formatTime(timestampMs: number, locale: Locale): string {
   return new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "UTC",
   }).format(new Date(timestampMs));
 }
 
@@ -24,7 +25,8 @@ export function formatDateHeading(dateKey: string, locale: Locale): string {
     year: "numeric",
     month: "short",
     day: "numeric",
-  }).format(new Date(y, m - 1, d));
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
 export function formatNumber(n: number, locale: Locale): string {

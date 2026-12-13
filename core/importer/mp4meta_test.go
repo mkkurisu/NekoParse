@@ -20,7 +20,7 @@ func mp4Box(typ string, payload []byte) []byte {
 	return out
 }
 
-func makeSyntheticMP4(timescale uint32, duration uint64, v1 bool, withAudio bool) []byte {
+func makeSyntheticMP4(timescale uint32, duration uint64, v1, withAudio bool, videoCodec string) []byte {
 	var mvhdPayload []byte
 	if v1 {
 		mvhdPayload = make([]byte, 32)
@@ -38,7 +38,14 @@ func makeSyntheticMP4(timescale uint32, duration uint64, v1 bool, withAudio bool
 
 	vhdlr := make([]byte, 12)
 	copy(vhdlr[8:12], "vide")
-	moovInner.Write(mp4Box("trak", mp4Box("mdia", mp4Box("hdlr", vhdlr))))
+	if videoCodec == "" {
+		videoCodec = "avc1"
+	}
+	stsdPayload := make([]byte, 8)
+	binary.BigEndian.PutUint32(stsdPayload[4:8], 1)
+	stsdPayload = append(stsdPayload, mp4Box(videoCodec, make([]byte, 16))...)
+	minf := mp4Box("minf", mp4Box("stbl", mp4Box("stsd", stsdPayload)))
+	moovInner.Write(mp4Box("trak", mp4Box("mdia", append(mp4Box("hdlr", vhdlr), minf...))))
 
 	if withAudio {
 		ahdlr := make([]byte, 12)
@@ -53,21 +60,27 @@ func makeSyntheticMP4(timescale uint32, duration uint64, v1 bool, withAudio bool
 	return out.Bytes()
 }
 
-func TestInspectMP4AndClassify(t *testing.T) {
+func TestInspectMP4AndClassifyStrict(t *testing.T) {
 	tmp := t.TempDir()
 
-	shortSilent := makeSyntheticMP4(1000, 3000, false, false) // 3.0s silent
-	midSilent := makeSyntheticMP4(1000, 5500, true, false)    // 5.5s silent v1
-	shortAudio := makeSyntheticMP4(1000, 4000, false, true)  // 4.0s with audio
-	longSilent := makeSyntheticMP4(1000, 10000, false, false) // 10.0s silent
+	shortSilent := makeSyntheticMP4(1000, 3000, false, false, "avc1")
+	midSilent := makeSyntheticMP4(1000, 9500, true, false, "avc1")
+	shortAudio := makeSyntheticMP4(1000, 4000, false, true, "avc1")
+	shortHEVC := makeSyntheticMP4(1000, 3000, false, false, "hvc1")
+	shortHEV1 := makeSyntheticMP4(1000, 2500, false, false, "hev1")
+	longSilent := makeSyntheticMP4(1000, 11000, false, false, "avc1")
 	corrupt := []byte("not an mp4 file at all")
 
 	files := map[string][]byte{
 		"VID-short-silent.mp4": shortSilent,
 		"VID-mid-silent.mp4":   midSilent,
 		"VID-short-audio.mp4":  shortAudio,
+		"VID-short-hevc.mp4":   shortHEVC,
+		"VID-short-hev1.mp4":   shortHEV1,
 		"VID-long-silent.mp4":  longSilent,
 		"VID-corrupt.mp4":      corrupt,
+		"GIF-clip.mp4":         shortAudio,
+		"anim.gif":             []byte("GIF89a"),
 	}
 	for name, data := range files {
 		if err := os.WriteFile(filepath.Join(tmp, name), data, 0o644); err != nil {
@@ -76,12 +89,16 @@ func TestInspectMP4AndClassify(t *testing.T) {
 	}
 
 	m := InspectMP4(bytes.NewReader(shortSilent), int64(len(shortSilent)))
-	if !m.Valid || m.HasAudio || m.DurationSec != 3.0 {
+	if !m.Valid || m.HasAudio || m.IsHEVC || m.DurationSec != 3.0 {
 		t.Fatalf("unexpected shortSilent meta: %+v", m)
 	}
 	ma := InspectMP4(bytes.NewReader(shortAudio), int64(len(shortAudio)))
 	if !ma.Valid || !ma.HasAudio || ma.DurationSec != 4.0 {
 		t.Fatalf("unexpected shortAudio meta: %+v", ma)
+	}
+	mh := InspectMP4(bytes.NewReader(shortHEVC), int64(len(shortHEVC)))
+	if !mh.Valid || !mh.IsHEVC || mh.HasAudio {
+		t.Fatalf("unexpected shortHEVC meta: %+v", mh)
 	}
 
 	cases := []struct {
@@ -90,32 +107,32 @@ func TestInspectMP4AndClassify(t *testing.T) {
 	}{
 		{"VID-short-silent.mp4", models.MediaGif},
 		{"VID-mid-silent.mp4", models.MediaGif},
-		{"VID-short-audio.mp4", models.MediaGif},
+		{"VID-short-audio.mp4", models.MediaVideo},
+		{"VID-short-hevc.mp4", models.MediaVideo},
+		{"VID-short-hev1.mp4", models.MediaVideo},
 		{"VID-long-silent.mp4", models.MediaVideo},
 		{"VID-corrupt.mp4", models.MediaVideo},
 		{"missing.mp4", models.MediaVideo},
+		{"GIF-clip.mp4", models.MediaGif},
+		{"anim.gif", models.MediaGif},
 	}
 	for _, tc := range cases {
-		got := ClassifyMediaFile(tmp, tc.name, models.MediaVideo)
-		if got != tc.want {
+		if got := ClassifyMediaFile(tmp, tc.name, models.MediaVideo); got != tc.want {
 			t.Errorf("%s: got %s, want %s", tc.name, got, tc.want)
 		}
 	}
 }
 
-func TestBackfillChatGIFsPromotesExistingVideoRecords(t *testing.T) {
+func TestBackfillReclassifiesVersionedOneTimePass(t *testing.T) {
 	tmp := t.TempDir()
 	chatDir := filepath.Join(tmp, "chat")
 	if err := os.MkdirAll(chatDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(chatDir, "VID-gif.mp4"), makeSyntheticMP4(1000, 2500, false, false), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(chatDir, "VID-real.mp4"), makeSyntheticMP4(1000, 12000, false, true), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	_ = os.WriteFile(filepath.Join(chatDir, "VID-gif.mp4"), makeSyntheticMP4(1000, 2500, false, false, "avc1"), 0o644)
+	_ = os.WriteFile(filepath.Join(chatDir, "VID-audio.mp4"), makeSyntheticMP4(1000, 3000, false, true, "avc1"), 0o644)
+	_ = os.WriteFile(filepath.Join(chatDir, "VID-hevc.mp4"), makeSyntheticMP4(1000, 3000, false, false, "hvc1"), 0o644)
 
 	d, err := db.Open(filepath.Join(tmp, "backfill.db"))
 	if err != nil {
@@ -123,7 +140,6 @@ func TestBackfillChatGIFsPromotesExistingVideoRecords(t *testing.T) {
 	}
 	defer d.Close()
 
-	// Seed already-imported rows as 'video' directly via BeginBulkImport to simulate pre-1.6 DB.
 	bw, err := d.BeginBulkImport("legacy-chat", "Legacy", chatDir, 1700000000000)
 	if err != nil {
 		t.Fatal(err)
@@ -134,38 +150,50 @@ func TestBackfillChatGIFsPromotesExistingVideoRecords(t *testing.T) {
 	})
 	_ = bw.WriteMessage(models.ParsedMessage{
 		TimestampMs: 2000, DateKey: "2026-06-06", Sender: "Bob", HasSender: true,
-		HasMedia: true, MediaFilename: "VID-real.mp4", MediaType: models.MediaVideo,
+		HasMedia: true, MediaFilename: "VID-audio.mp4", MediaType: models.MediaGif,
+	})
+	_ = bw.WriteMessage(models.ParsedMessage{
+		TimestampMs: 3000, DateKey: "2026-06-06", Sender: "Bob", HasSender: true,
+		HasMedia: true, MediaFilename: "VID-hevc.mp4", MediaType: models.MediaGif,
 	})
 	if _, err := bw.Finish(); err != nil {
 		t.Fatal(err)
 	}
 
-	promoted, err := BackfillChatGIFs(d, "legacy-chat")
-	if err != nil || promoted != 1 {
-		t.Fatalf("BackfillChatGIFs promoted=%d err=%v", promoted, err)
+	updated, err := BackfillChatGIFs(d, "legacy-chat")
+	if err != nil || updated != 3 {
+		t.Fatalf("BackfillChatGIFs updated=%d err=%v", updated, err)
 	}
 
-	gifCat := models.MediaGif
+	// Second call must be a no-op (versioned one-time pass).
+	again, err := BackfillChatGIFs(d, "legacy-chat")
+	if err != nil || again != 0 {
+		t.Fatalf("second BackfillChatGIFs expected 0, got %d err=%v", again, err)
+	}
+
+	gifCat, vidCat := models.MediaGif, models.MediaVideo
 	gifs, err := d.ListMediaGallery("legacy-chat", &gifCat, 0, 48, 0)
 	if err != nil || gifs.Total != 1 || *gifs.Items[0].MediaFilename != "VID-gif.mp4" {
-		t.Fatalf("expected VID-gif.mp4 in gif gallery, got %+v err=%v", gifs, err)
+		t.Fatalf("expected only VID-gif.mp4 in gif gallery, got %+v err=%v", gifs, err)
 	}
-	vidCat := models.MediaVideo
 	vids, err := d.ListMediaGallery("legacy-chat", &vidCat, 0, 48, 0)
-	if err != nil || vids.Total != 1 || *vids.Items[0].MediaFilename != "VID-real.mp4" {
-		t.Fatalf("expected VID-real.mp4 in video gallery, got %+v err=%v", vids, err)
+	if err != nil || vids.Total != 2 {
+		t.Fatalf("expected 2 videos (audio + hevc), got %+v err=%v", vids, err)
 	}
 
-	// Verify fresh import pipeline also classifies MP4 GIF on import.
-	if err := os.WriteFile(filepath.Join(chatDir, "_chat.txt"), []byte("6.06.2026 10:00 - Alice: VID-gif.mp4 (file attached)\n"), 0o644); err != nil {
+	// Verify fresh import pipeline respects strict classifier.
+	txt := "6.06.2026 10:00 - Alice: VID-gif.mp4 (file attached)\n" +
+		"6.06.2026 10:01 - Bob: VID-audio.mp4 (file attached)\n"
+	if err := os.WriteFile(filepath.Join(chatDir, "_chat.txt"), []byte(txt), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	sum, err := ImportFolder(context.Background(), d, filepath.Join(tmp, "managed"), chatDir, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	importedGifs, err := d.ListMediaGallery(sum.Chat.ID, &gifCat, 0, 48, 0)
-	if err != nil || importedGifs.Total != 1 {
-		t.Fatalf("fresh import GIF count expected 1, got %d err=%v", importedGifs.Total, err)
+	importedGifs, _ := d.ListMediaGallery(sum.Chat.ID, &gifCat, 0, 48, 0)
+	importedVids, _ := d.ListMediaGallery(sum.Chat.ID, &vidCat, 0, 48, 0)
+	if importedGifs.Total != 1 || importedVids.Total != 1 {
+		t.Fatalf("fresh import expected 1 gif & 1 video, got gif=%d vid=%d", importedGifs.Total, importedVids.Total)
 	}
 }

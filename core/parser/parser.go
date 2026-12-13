@@ -109,7 +109,7 @@ func finalizeAndEmit(
 			msg.HasMedia = true
 			stats.MediaBoundCount++
 		}
-		msg.Body = cleanedBody
+		msg.Body = strings.TrimRight(cleanedBody, " \t\r\n")
 
 		cleanBody := strings.TrimRight(strings.TrimSpace(msg.Body), ".")
 		if _, isDeleted := deletedPlaceholders[cleanBody]; isDeleted {
@@ -123,15 +123,23 @@ func finalizeAndEmit(
 	return onMessage(*msg)
 }
 
+// CleanSenderName strips invisible bidi markers and normalizes spaces in sender names.
+func CleanSenderName(s string) string {
+	cleaned := StripInvisibleMarkers(s)
+	cleaned = strings.ReplaceAll(cleaned, "\u202f", " ")
+	cleaned = strings.ReplaceAll(cleaned, "\u00a0", " ")
+	return strings.Join(strings.Fields(cleaned), " ")
+}
+
 func splitSenderAndBody(remainder string) (sender string, hasSender bool, body string, isSystem bool) {
 	if s, b, ok := strings.Cut(remainder, ": "); ok {
-		trimmed := strings.TrimSpace(s)
+		trimmed := CleanSenderName(s)
 		if trimmed != "" {
 			return trimmed, true, b, false
 		}
 	}
 	if strings.HasSuffix(remainder, ":") {
-		trimmed := strings.TrimSpace(strings.TrimSuffix(remainder, ":"))
+		trimmed := CleanSenderName(strings.TrimSuffix(remainder, ":"))
 		if trimmed != "" {
 			return trimmed, true, "", false
 		}

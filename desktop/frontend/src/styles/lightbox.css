@@ -48,6 +48,27 @@ html[data-low-end="true"] .lightbox-backdrop {
   object-fit: contain;
 }
 
+.lightbox-video-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightbox-transcoding {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 16, 24, 0.88);
+  color: #f8fafc;
+  font-size: 13px;
+  pointer-events: none;
+}
+
 .lightbox-error {
   display: flex;
   flex-direction: column;

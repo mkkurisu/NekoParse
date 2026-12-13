@@ -42,6 +42,18 @@ html[data-low-end="true"] .right-drawer {
 .search-snippet {
   font-size: 13px;
   line-height: 1.42;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+.starred-body {
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.42;
+  white-space: pre-line;
   word-break: break-word;
 }
 

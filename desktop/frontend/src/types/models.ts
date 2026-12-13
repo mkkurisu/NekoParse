@@ -25,6 +25,12 @@ export interface Participant {
   message_count: number;
 }
 
+export interface MediaSenderCount {
+  id: number;
+  name: string;
+  media_count: number;
+}
+
 export interface MessageRecord {
   id: number;
   chat_id: string;

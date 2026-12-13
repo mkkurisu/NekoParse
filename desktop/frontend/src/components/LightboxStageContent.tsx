@@ -1,5 +1,6 @@
-import { useEffect, useRef, type MutableRefObject, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type SyntheticEvent } from "react";
 import { ExternalLink, Music } from "lucide-react";
+import { desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import { formatDateHeading } from "../utils/format";
@@ -7,10 +8,20 @@ import { isVideoFilename } from "../utils/mediaHelpers";
 import { AudioPlayer } from "./AudioPlayer";
 
 export type MediaErrorKind = "codec" | "missing" | null;
+type FallbackPhase = "none" | "converting" | "ready" | "failed";
+
+let ffmpegCheckPromise: Promise<boolean> | null = null;
+function checkSystemFFmpeg(): Promise<boolean> {
+  if (!ffmpegCheckPromise) {
+    ffmpegCheckPromise = desktopClient.hasSystemFFmpeg().catch(() => false);
+  }
+  return ffmpegCheckPromise;
+}
 
 interface LightboxStageContentProps {
   current: MessageRecord;
   url: string;
+  transcodeUrl: string;
   zoom: number;
   pan: { x: number; y: number };
   mediaError: MediaErrorKind;
@@ -25,6 +36,7 @@ interface LightboxStageContentProps {
 export function LightboxStageContent({
   current,
   url,
+  transcodeUrl,
   zoom,
   pan,
   mediaError,
@@ -37,6 +49,7 @@ export function LightboxStageContent({
 }: LightboxStageContentProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const unmountingRef = useRef(false);
+  const [fallbackPhase, setFallbackPhase] = useState<FallbackPhase>("none");
 
   useEffect(() => {
     unmountingRef.current = false;
@@ -65,9 +78,7 @@ export function LightboxStageContent({
         <span className="lightbox-error-detail">
           {mediaError === "codec" ? t.videoCodecFallback : t.mediaFileMissingDetail}
         </span>
-        <span style={{ fontSize: 12, opacity: 0.75, wordBreak: "break-all" }}>
-          {filename}
-        </span>
+        <span style={{ fontSize: 12, opacity: 0.75, wordBreak: "break-all" }}>{filename}</span>
         <button type="button" className="btn btn-accent" onClick={onOpenExternal}>
           <ExternalLink size={15} />
           <span>{t.openInSystemPlayer}</span>
@@ -81,15 +92,7 @@ export function LightboxStageContent({
       <div className="lightbox-audio-card" onClick={(e) => e.stopPropagation()}>
         <div className="lightbox-audio-header">
           <Music size={20} style={{ color: "var(--accent)", flexShrink: 0 }} />
-          <span
-            style={{
-              fontWeight: 600,
-              fontSize: 13.5,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
+          <span style={{ fontWeight: 600, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {filename}
           </span>
         </div>
@@ -108,24 +111,62 @@ export function LightboxStageContent({
       return;
     }
     const code = el.error?.code ?? 0;
-    onError(code === 3 || code === 4 ? "codec" : "missing");
+    const isCodec = code === 3 || code === 4;
+    if (fallbackPhase === "converting" || fallbackPhase === "ready") {
+      setFallbackPhase("failed");
+      onError("codec");
+      return;
+    }
+    if (isCodec && fallbackPhase === "none" && transcodeUrl) {
+      void checkSystemFFmpeg().then((hasFFmpeg) => {
+        if (unmountingRef.current) {
+          return;
+        }
+        if (hasFFmpeg) {
+          setFallbackPhase("converting");
+        } else {
+          setFallbackPhase("failed");
+          onError("codec");
+        }
+      });
+      return;
+    }
+    onError(isCodec ? "codec" : "missing");
   };
 
   if (isVideo) {
+    const usingTranscode = fallbackPhase === "converting" || fallbackPhase === "ready";
     return (
-      <video
-        key={current.id}
-        ref={videoRef}
-        src={url}
-        controls
-        autoPlay
-        playsInline
-        loop={isMp4Gif}
-        muted={isMp4Gif}
-        className="lightbox-media"
-        onClick={(e) => e.stopPropagation()}
-        onError={handleVideoError}
-      />
+      <div className="lightbox-video-wrap" onClick={(e) => e.stopPropagation()}>
+        <video
+          key={usingTranscode ? `${current.id}-v` : current.id}
+          ref={videoRef}
+          src={usingTranscode ? transcodeUrl : url}
+          controls
+          autoPlay
+          playsInline
+          loop={isMp4Gif}
+          muted={isMp4Gif}
+          className="lightbox-media"
+          onCanPlay={() => {
+            if (fallbackPhase === "converting") {
+              setFallbackPhase("ready");
+            }
+          }}
+          onLoadedData={() => {
+            if (fallbackPhase === "converting") {
+              setFallbackPhase("ready");
+            }
+          }}
+          onError={handleVideoError}
+        />
+        {fallbackPhase === "converting" && (
+          <div className="lightbox-transcoding">
+            <span className="feed-spinner" />
+            <span>{t.videoTranscoding}</span>
+          </div>
+        )}
+      </div>
     );
   }
 

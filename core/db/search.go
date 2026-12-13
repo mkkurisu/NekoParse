@@ -7,7 +7,7 @@ import (
 	"github.com/mkkurisu/NekoParse/core/models"
 )
 
-// SearchMessages performs FTS5 prefix search with Turkish-aware substring fallback.
+// SearchMessages performs FTS5/substring search across both message bodies and sender names.
 func (d *Database) SearchMessages(chatID, query string, limit, offset int) (models.SearchResult, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -22,6 +22,16 @@ func (d *Database) SearchMessages(chatID, query string, limit, offset int) (mode
 	offset = max(offset, 0)
 
 	rawTokens := strings.Fields(trimmed)
+	foldedTerms := foldTerms(rawTokens)
+	if len(foldedTerms) == 0 {
+		return models.SearchResult{Items: make([]models.SearchHit, 0)}, nil
+	}
+
+	matchedSenderIDs, matchedSenderSet, err := d.findMatchingSendersLocked(chatID, foldedTerms)
+	if err != nil {
+		return models.SearchResult{}, err
+	}
+
 	ftsExpr := BuildFTSQuery(trimmed)
 	var ftsTotal int64
 	if ftsExpr != "" {
@@ -36,14 +46,43 @@ func (d *Database) SearchMessages(chatID, query string, limit, offset int) (mode
 	}
 
 	needsFallback := ftsExpr == "" ||
-		ftsTotal == 0 ||
+		(ftsTotal == 0 && len(matchedSenderIDs) == 0) ||
 		strings.ContainsAny(trimmed, "ıİ") ||
 		(len(rawTokens) == 1 && ftsTotal < int64(limit))
 
 	if !needsFallback {
-		return d.searchFTSPageLocked(chatID, ftsExpr, ftsTotal, limit, offset)
+		if len(matchedSenderIDs) == 0 {
+			return d.searchFTSPageLocked(chatID, ftsExpr, ftsTotal, limit, offset)
+		}
+		return d.searchFTSWithSendersLocked(chatID, ftsExpr, matchedSenderIDs, foldedTerms, limit, offset)
 	}
-	return d.searchSubstringFallbackLocked(chatID, rawTokens, limit, offset)
+	return d.searchSubstringFallbackLocked(chatID, foldedTerms, matchedSenderSet, limit, offset)
+}
+
+func (d *Database) findMatchingSendersLocked(chatID string, foldedTerms []string) ([]int64, map[int64]bool, error) {
+	rows, err := d.conn.Query(`SELECT id, name FROM participants WHERE chat_id = ?`, chatID)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+
+	var ids []int64
+	var set map[int64]bool
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, nil, err
+		}
+		if senderMatchesTerms(name, foldedTerms) {
+			if set == nil {
+				set = make(map[int64]bool)
+			}
+			set[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids, set, rows.Err()
 }
 
 func (d *Database) searchFTSPageLocked(chatID, ftsExpr string, total int64, limit, offset int) (models.SearchResult, error) {
@@ -105,18 +144,44 @@ func (d *Database) searchFTSPageLocked(chatID, ftsExpr string, total int64, limi
 	return models.SearchResult{Items: items, Total: total, HasMore: int64(offset+len(items)) < total}, rows.Err()
 }
 
-func (d *Database) searchSubstringFallbackLocked(chatID string, rawTokens []string, limit, offset int) (models.SearchResult, error) {
-	foldedTerms := make([]string, 0, len(rawTokens))
-	for _, tok := range rawTokens {
-		if f := foldTurkishStr(tok); f != "" {
-			foldedTerms = append(foldedTerms, f)
-		}
-	}
-	if len(foldedTerms) == 0 {
-		return models.SearchResult{Items: make([]models.SearchHit, 0)}, nil
+func (d *Database) searchFTSWithSendersLocked(chatID, ftsExpr string, senderIDs []int64, foldedTerms []string, limit, offset int) (models.SearchResult, error) {
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(senderIDs)), ",")
+	cte := `WITH matched_ids(id) AS (
+		SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?
+		UNION
+		SELECT id FROM messages WHERE chat_id = ? AND sender_id IN (` + placeholders + `)
+	) `
+	baseArgs := make([]any, 0, 2+len(senderIDs))
+	baseArgs = append(baseArgs, ftsExpr, chatID)
+	for _, id := range senderIDs {
+		baseArgs = append(baseArgs, id)
 	}
 
-	rows, err := d.conn.Query(`SELECT id, body FROM messages WHERE chat_id = ? ORDER BY seq_id DESC`, chatID)
+	var total int64
+	if err := d.conn.QueryRow(
+		cte+`SELECT COUNT(*) FROM messages m JOIN matched_ids mi ON mi.id = m.id WHERE m.chat_id = ?`,
+		append(append([]any{}, baseArgs...), chatID)...,
+	).Scan(&total); err != nil {
+		return models.SearchResult{}, err
+	}
+
+	pageArgs := append(append([]any{}, baseArgs...), chatID, limit, offset)
+	msgs, err := d.queryMessages(
+		cte+msgSelectSQL+` JOIN matched_ids mi ON mi.id = m.id WHERE m.chat_id = ? ORDER BY m.seq_id DESC LIMIT ? OFFSET ?`,
+		pageArgs...,
+	)
+	if err != nil {
+		return models.SearchResult{}, err
+	}
+	items := make([]models.SearchHit, 0, len(msgs))
+	for _, msg := range msgs {
+		items = append(items, models.SearchHit{Message: msg, Snippet: buildCharSnippet(msg.Body, foldedTerms)})
+	}
+	return models.SearchResult{Items: items, Total: total, HasMore: int64(offset+len(items)) < total}, nil
+}
+
+func (d *Database) searchSubstringFallbackLocked(chatID string, foldedTerms []string, senderSet map[int64]bool, limit, offset int) (models.SearchResult, error) {
+	rows, err := d.conn.Query(`SELECT id, sender_id, body FROM messages WHERE chat_id = ? ORDER BY seq_id DESC`, chatID)
 	if err != nil {
 		return models.SearchResult{}, err
 	}
@@ -130,22 +195,23 @@ func (d *Database) searchSubstringFallbackLocked(chatID string, rawTokens []stri
 	pageHits := make([]hitRef, 0, limit)
 	for rows.Next() {
 		var id int64
+		var senderID sql.NullInt64
 		var body string
-		if err := rows.Scan(&id, &body); err != nil {
+		if err := rows.Scan(&id, &senderID, &body); err != nil {
 			return models.SearchResult{}, err
 		}
-		if body == "" {
-			continue
-		}
-		foldedBody := foldTurkishStr(body)
-		allMatch := true
-		for _, term := range foldedTerms {
-			if !strings.Contains(foldedBody, term) {
-				allMatch = false
-				break
+		matched := senderID.Valid && senderSet[senderID.Int64]
+		if !matched && body != "" {
+			foldedBody := foldTurkishStr(body)
+			matched = true
+			for _, term := range foldedTerms {
+				if !strings.Contains(foldedBody, term) {
+					matched = false
+					break
+				}
 			}
 		}
-		if allMatch {
+		if matched {
 			idx := int(total)
 			total++
 			if idx >= offset && len(pageHits) < limit {
@@ -172,9 +238,5 @@ func (d *Database) searchSubstringFallbackLocked(chatID string, rawTokens []stri
 		}
 		items = append(items, models.SearchHit{Message: msg, Snippet: ref.snippet})
 	}
-	return models.SearchResult{
-		Items:   items,
-		Total:   total,
-		HasMore: int64(offset+len(items)) < total,
-	}, nil
+	return models.SearchResult{Items: items, Total: total, HasMore: int64(offset+len(items)) < total}, nil
 }

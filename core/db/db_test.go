@@ -121,3 +121,54 @@ func TestDBQueriesSearchGalleryAndSafeDelete(t *testing.T) {
 		t.Fatalf("FTS integrity failed: %v", err)
 	}
 }
+
+func TestSearchMessagesBySenderPhoneFragment(t *testing.T) {
+	tmp := t.TempDir()
+	d, err := Open(filepath.Join(tmp, "sender_search.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	bw, err := d.BeginBulkImport("grp", "Grup", tmp, 1700000000000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	phoneSender := "\u200e+90 543\u202f267\u202f97\u202f80"
+	msgs := []models.ParsedMessage{
+		{TimestampMs: 1000, DateKey: "2026-06-04", Body: "543 added", IsSystem: true},
+		{TimestampMs: 2000, DateKey: "2026-06-04", Sender: phoneSender, HasSender: true, Body: "Merhaba"},
+		{TimestampMs: 3000, DateKey: "2026-06-04", Sender: "Ali", HasSender: true, Body: "Naber"},
+		{TimestampMs: 4000, DateKey: "2026-06-04", Sender: phoneSender, HasSender: true, Body: "", HasMedia: true, MediaFilename: "IMG-1.jpg", MediaType: models.MediaImage},
+		{TimestampMs: 5000, DateKey: "2026-06-04", Sender: phoneSender, HasSender: true, Body: "Görüşürüz"},
+	}
+	for _, m := range msgs {
+		if err := bw.WriteMessage(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := bw.Finish(); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := d.SearchMessages("grp", "543", 2, 0)
+	if err != nil || res.Total != 4 || len(res.Items) != 2 || !res.HasMore {
+		t.Fatalf("expected total=4 len=2 hasMore=true, got %+v err=%v", res, err)
+	}
+	if res.Items[0].Message.SeqID != 5 || res.Items[1].Message.SeqID != 4 {
+		t.Fatalf("expected seq 5,4 first, got %d,%d", res.Items[0].Message.SeqID, res.Items[1].Message.SeqID)
+	}
+
+	page2, err := d.SearchMessages("grp", "543", 2, 2)
+	if err != nil || page2.Total != 4 || len(page2.Items) != 2 || page2.HasMore {
+		t.Fatalf("page2 failed: %+v err=%v", page2, err)
+	}
+	if page2.Items[0].Message.SeqID != 2 || page2.Items[1].Message.SeqID != 1 {
+		t.Fatalf("expected seq 2,1 on page2, got %d,%d", page2.Items[0].Message.SeqID, page2.Items[1].Message.SeqID)
+	}
+
+	compactRes, err := d.SearchMessages("grp", "543267", 10, 0)
+	if err != nil || compactRes.Total != 3 {
+		t.Fatalf("compact phone search expected 3, got %d err=%v", compactRes.Total, err)
+	}
+}

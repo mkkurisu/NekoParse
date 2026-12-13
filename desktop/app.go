@@ -26,6 +26,7 @@ type App struct {
 	db            *db.Database
 	mediaServer   *MediaServer
 	thumbs        *ThumbCache
+	transcoder    *TranscodeCache
 	chatsDir      string
 	initErr       error
 	gifBackfillMu sync.Mutex
@@ -58,6 +59,11 @@ func (a *App) startup(ctx context.Context) {
 		a.initErr = fmt.Errorf("create thumbs dir: %w", err)
 		return
 	}
+	transcodeDir := filepath.Join(baseDir, "transcode")
+	if err := os.MkdirAll(transcodeDir, 0o755); err != nil {
+		a.initErr = fmt.Errorf("create transcode dir: %w", err)
+		return
+	}
 
 	database, err := db.Open(filepath.Join(baseDir, "nekoparse.db"))
 	if err != nil {
@@ -66,7 +72,8 @@ func (a *App) startup(ctx context.Context) {
 	}
 
 	thumbs := NewThumbCache(thumbsDir, database)
-	ms, err := NewMediaServer(database, thumbs)
+	transcoder := NewTranscodeCache(transcodeDir, database)
+	ms, err := NewMediaServer(database, thumbs, transcoder)
 	if err != nil {
 		_ = database.Close()
 		a.initErr = fmt.Errorf("start media server: %w", err)
@@ -76,6 +83,7 @@ func (a *App) startup(ctx context.Context) {
 	a.chatsDir = chatsDir
 	a.db = database
 	a.thumbs = thumbs
+	a.transcoder = transcoder
 	a.mediaServer = ms
 }
 

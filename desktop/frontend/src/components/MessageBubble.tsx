@@ -7,7 +7,9 @@ import {
   sanitizeMessageBody,
   senderColor,
 } from "../utils/format";
+import { parsePoll } from "../utils/poll";
 import { MediaContent } from "./MediaContent";
+import { PollCard } from "./PollCard";
 
 interface MessageBubbleProps {
   message: MessageRecord;
@@ -43,6 +45,7 @@ export function MessageBubble({
 
   const cleanBody = sanitizeMessageBody(message.body, message.media_filename);
   const isOmitted = !message.media_filename && isOmittedMediaBody(cleanBody);
+  const poll = !message.media_filename && !isOmitted ? parsePoll(cleanBody) : null;
 
   return (
     <div
@@ -80,6 +83,8 @@ export function MessageBubble({
             <ImageOff size={14} />
             <span>{t.mediaOmitted}</span>
           </div>
+        ) : poll ? (
+          <PollCard poll={poll} locale={locale} t={t} />
         ) : (
           cleanBody !== "" && <div className="msg-body">{cleanBody}</div>
         )}
