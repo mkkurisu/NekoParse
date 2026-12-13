@@ -4,81 +4,88 @@
 
 # NekoParse
 
-**Offline, high-speed WhatsApp chat archive viewer for Desktop and Android.**  
-Turn raw exported `.zip` archives and `.txt` + media folders back into a fast, searchable, native chat experience.
+**Offline, privacy-first WhatsApp chat export viewer & archive manager.**  
+Turn raw exported `.zip` archives and `.txt` + media folders into a fast, searchable conversation experience powered by a shared Go + SQLite FTS5 core.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Release: v1.0.0-beta.1](https://img.shields.io/badge/Release-v1.0.0--beta.1-orange.svg)](https://github.com/mkkurisu/NekoParse/releases/tag/v1.0.0-beta.1)
 [![CI](https://github.com/mkkurisu/NekoParse/actions/workflows/ci.yml/badge.svg)](https://github.com/mkkurisu/NekoParse/actions/workflows/ci.yml)
-[![Build](https://github.com/mkkurisu/NekoParse/actions/workflows/build.yml/badge.svg)](https://github.com/mkkurisu/NekoParse/actions/workflows/build.yml)
 ![Go](https://img.shields.io/badge/Core-Go%20%2B%20SQLite%20FTS5-00ADD8?logo=go&logoColor=white)
-![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20Android-222222)
+![Wails](https://img.shields.io/badge/Desktop-Wails%20v2-DF0000)
+![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20Android%20(Planned)-222222)
+
+**[Download Desktop Beta (`v1.0.0-beta.1`)](https://github.com/mkkurisu/NekoParse/releases/tag/v1.0.0-beta.1)** — Windows (`.exe` / NSIS) & Linux (`.deb`, `.AppImage`, `.tar.gz`, binary)
 
 </div>
 
 ---
 
-## Why NekoParse?
+**NekoParse** parses massive WhatsApp exports locally into an indexed SQLite FTS5 database with zero cloud dependency—handling **200k+ messages and 2–3 GB `.zip` exports in ~1 minute** with a low memory footprint.
 
-WhatsApp lets you export chats as `.zip` archives, yet leaves you with a flat `.txt` file next to thousands of unorganized images, `.opus` voice notes, `.mp4` videos, and animated `.webp` stickers—with no way to import them back.
+## Meet Zippi the Neko
 
-**NekoParse** parses those exports locally into an indexed SQLite FTS5 database and reconstructs the conversation with inline media, smooth seeking, instant search, and zero cloud dependency.
+Meet **Zippi** (**Zippi the Neko**), NekoParse's official mascot who unpacks archives and chews through hundreds of thousands of messages beside the import progress bar (and automatically switches to a static icon in **Low-End Performance Mode**).
 
-## Key Features
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/mascot/zippi_the_neko_zip_open.gif" alt="Zippi the Neko opening archive" height="120" /><br />
+      <sub><b>Opening &amp; scanning archives</b></sub>
+    </td>
+    <td align="center">
+      <img src="assets/mascot/zippi_the_neko_zip_parse.gif" alt="Zippi the Neko parsing messages" height="120" /><br />
+      <sub><b>Parsing &amp; indexing messages</b></sub>
+    </td>
+  </tr>
+</table>
+</div>
 
-- **Built for Massive Chats:** Streaming parser + batched SQLite FTS5 bulk importer handles hundreds of thousands of messages in seconds, with configurable chunk pagination (`50`–`500` messages) and zero-copy folder linking on PC.
-- **Full Inline Media Playback:** View photos, GIFs, static & animated `.webp` stickers, `.mp4` videos, `.opus` voice notes (`1x` / `1.5x` / `2x` speed + seek bar), and documents right where they were sent via an HTTP Range-capable local media server.
-- **Smart Navigation & Tools:**
-  - **"Who am I?"** participant selector to align your own messages to the right.
-  - **FTS5 Full-Text Search** with pagination and center-aligned jump to context.
-  - **Date Jump** calendar, **Starred Messages**, **Jump to Top / Bottom**, and automatic **Last-Read Position** resume.
-  - **Categorized Media Gallery** (Photos, Videos, Audio, GIFs, Stickers, Documents) + zoomable fullscreen **Lightbox**.
-- **Real-World Export Fidelity:** Handles Android & iOS multi-locale date formats (TR / EN / DE, 12h & 24h), invisible Unicode markers (`\u200E`/`\u200F`/`\uFEFF`), multiline blank-line bodies, edited tags, deleted notices, and view-once media placeholders.
-- **Refined Themes & Low-End Mode:** Built-in **Liquid Glass**, **AMOLED Black**, **Obsidian Dark**, **WhatsApp Classic Dark**, and **Clean Light** themes, custom accent color picker, and a **Low-End Performance Mode** that disables heavy blur/animations.
-- **Multilingual UI:** Turkish (`tr`), English (`en`), and German (`de`).
-- **Private & FOSS:** Works completely offline—no telemetry, no analytics, no proprietary SDKs, and no remote CDNs. Designed for GitHub Releases, F-Droid, and IzzyOnDroid.
+## Features (Desktop v1.0.0-beta.1 — Windows & Linux)
 
-## Architecture
+- **High-Speed Import:** Direct `.zip` and zero-copy folder imports with stage-by-stage progress, group & 1:1 chat support, clean chat titles, WhatsApp Poll cards, and localized placeholders for deleted, omitted, view-once, or 0-byte corrupted export media.
+- **Instant Search & Navigation:** SQLite FTS5 search across both message bodies and sender names/phone numbers, Date Jump with active-only Month/Year picker, Starred messages with live sync, **"Who am I?"** sender alignment, and persistent last-read position per chat.
+- **Rich Media Gallery & Lightbox:** 6 dedicated tabs (Photos, GIFs, Videos, Audio, Stickers, Documents) with per-sender filtering, cached video/GIF cover thumbnails, zoomable Lightbox, inline `.opus` audio player (`1x` / `1.5x` / `2x`), and native system file/player launch (`ShellExecuteW` on Windows, `xdg-open` on Linux).
+- **Themes & Accessibility:** 5 built-in themes (`Liquid Glass`, `AMOLED Black`, `Obsidian Dark`, `WhatsApp Classic Dark`, `Clean Light`), custom accent colors, Low-End Performance Mode (opaque surfaces, zero blur/GIF overhead), and full `TR` / `EN` / `DE` localization.
 
-NekoParse uses a clean monorepo built around a shared Go core:
+## Optional FFmpeg & Platform Notes
 
-| Module | Stack | Role | Status |
-|---|---|---|---|
-| `core/` | Go + pure-Go SQLite (`FTS5`) | Streaming parser, fast bulk importer, queries, HTTP Range media handler, `gomobile` bridge | Ready |
-| `desktop/` | Wails v2 (Go) + React + TypeScript | Windows (`.exe` / NSIS) & Linux (`.deb`, `.AppImage`, `.tar.gz`, binary) desktop app | Ready |
-| `android/` | Kotlin + Jetpack Compose + `gomobile` + Media3 + Coil | Native Android app (`io.github.mkkurisu.nekoparse`) | Planned (Next Phase) |
+- **Optional FFmpeg (No Bloat):** NekoParse stays lightweight by **not** bundling FFmpeg binaries. If you want in-app playback and cover thumbnails for HEVC/H.265 phone videos, either install `ffmpeg` on your system `PATH` or drop `ffmpeg.exe` / `ffmpeg` right next to the NekoParse executable (or inside `bin/`).
+- **Linux Runtime Dependencies:** Requires `libgtk-3-0` and `libwebkit2gtk-4.1-0` (WebKitGTK), plus GStreamer plugins (`gstreamer1.0-plugins-good`, `gstreamer1.0-plugins-bad`, `gstreamer1.0-libav`) for in-app audio/video playback, and optional `ffmpeg`.
+
+## Architecture & Roadmap
+
+- `core/` — Standalone Go module (`github.com/mkkurisu/NekoParse/core`): pure-Go SQLite (`modernc.org/sqlite`) + FTS5, streaming WhatsApp parser, batched bulk importer, HTTP Range media handler, and `gomobile` facade.
+- `desktop/` — Wails v2 Go backend + strict TypeScript / React / Vite (`pnpm`) offline UI for Windows & Linux.
+- `assets/` — Brand icons, desktop/store graphics, and shared Zippi mascot animations (`assets/mascot/`).
+- `fastlane/` — F-Droid / IzzyOnDroid metadata (`en-US`, `tr-TR`, `de-DE`).
+
+### Roadmap
+- [x] **Phase 1:** Shared Go core + Wails Desktop app (Windows & Linux — `v1.0.0-beta.1` released)
+- [ ] **Phase 2:** Native Android app (Kotlin + Jetpack Compose + `gomobile` Go core)
 
 ## Building from Source
 
 ### Prerequisites
 - **Go** `1.22+`
 - **Node.js** `20+` & **pnpm**
-- **Wails CLI v2:** `go install [github.com/wailsapp/wails/v2/cmd/wails@latest](https://github.com/wailsapp/wails/v2/cmd/wails@latest)`
+- **Wails CLI v2:** `go install github.com/wailsapp/wails/v2/cmd/wails@v2.11.0`
 - **Linux only:** `libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, `pkg-config`
 
-### Run Core Tests
+### Test Core & Build Desktop
 ```bash
+# Core tests
 cd core
 go vet ./...
 go test ./...
+
+# Desktop build (from desktop/)
+cd ../desktop
+wails build -clean                 # Windows
+wails build -tags webkit2_41 -clean  # Linux
 ```
 
-### Build Desktop App
-```bash
-cd desktop
-# Windows
-wails build -clean
-# Linux
-wails build -tags webkit2_41 -clean
-```
+## Privacy & License
 
-Prebuilt installers and packages are generated automatically via [GitHub Actions](https://github.com/mkkurisu/NekoParse/actions/workflows/build.yml) and published on the [Releases](https://github.com/mkkurisu/NekoParse/releases) page.
-
-## Privacy
-
-All parsing, indexing, and media playback happen strictly on your device:
-- Desktop stores its index under your local user config directory (`NekoParse/`).
-- No chat contents, filenames, or usage data ever leave your machine.
-
-## License
-
+All parsing, indexing, and media playback happen strictly offline on your device—no telemetry, no analytics, and no remote CDNs.  
 Licensed under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`).
