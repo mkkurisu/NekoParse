@@ -31,6 +31,7 @@
 ## Phase Status
 
 - **Phase 1 (Complete):** Clean-slate repository bootstrap, `core/` retargeting, dual-icon pipeline, Wails v2 desktop app, CI & packaging workflows.
+- **Phase 1.5 (Complete):** Desktop frontend stability & UX bugfix pass — eliminated `lastReadSeq` reload/scroll-teleport loop and black flashes, added gallery lightbox & message-jump controls, fixed `.opus` audio player layout, rendered FTS5 `[term]` snippets as `<mark>` highlights, enforced solid opaque low-end surfaces + `color-scheme`, fixed floating jump button bubble clearance + segmented page-size selector, constrained broken media frames, and guarded non-editable right-click menus.
 - **Phase 2 (Next — Do Not Start Yet):** Native Android app (`android/`) in Kotlin + Jetpack Compose + `gomobile` `.aar` + Media3 + Coil (`io.github.mkkurisu.nekoparse`).
 
 ## Local Verification Commands

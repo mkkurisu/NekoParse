@@ -54,6 +54,8 @@ export const en: Translations = {
   starMessage: "Star message",
   unstarMessage: "Remove star",
   openMedia: "Open media viewer",
+  jumpToMessage: "Jump to message",
+  mediaUnavailable: "Media unavailable",
   videoPreviewLabel: "Video",
   audioPlay: "Play audio",
   audioPause: "Pause audio",

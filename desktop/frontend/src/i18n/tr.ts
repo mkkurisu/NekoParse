@@ -54,6 +54,8 @@ export const tr: Translations = {
   starMessage: "Mesajı yıldızla",
   unstarMessage: "Yıldızı kaldır",
   openMedia: "Medya görüntüleyiciyi aç",
+  jumpToMessage: "Mesaja git",
+  mediaUnavailable: "Medya yüklenemedi",
   videoPreviewLabel: "Video",
   audioPlay: "Sesi oynat",
   audioPause: "Sesi duraklat",

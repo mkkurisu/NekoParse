@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, RotateCcw, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageSquare, RotateCcw, X } from "lucide-react";
 import { buildMediaUrl } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { MessageRecord } from "../types/models";
@@ -10,6 +10,7 @@ interface LightboxProps {
   mediaOrigin: string;
   t: Translations;
   onIndexChange: (next: number) => void;
+  onJumpToSeq?: (seq: number) => void;
   onClose: () => void;
 }
 
@@ -19,13 +20,13 @@ export function Lightbox({
   mediaOrigin,
   t,
   onIndexChange,
+  onJumpToSeq,
   onClose,
 }: LightboxProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(
-    null
-  );
+  const [mediaError, setMediaError] = useState(false);
+  const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const current = items[index];
@@ -47,6 +48,7 @@ export function Lightbox({
 
   useEffect(() => {
     resetZoom();
+    setMediaError(false);
     return () => {
       releaseVideo();
     };
@@ -87,6 +89,22 @@ export function Lightbox({
           {current.media_filename} ({index + 1}/{items.length})
         </span>
         <div style={{ display: "flex", gap: 6 }}>
+          {onJumpToSeq && (
+            <button
+              type="button"
+              className="icon-btn"
+              title={t.jumpToMessage}
+              aria-label={t.jumpToMessage}
+              onClick={() => {
+                const seq = current.seq_id;
+                handleClose();
+                onJumpToSeq(seq);
+              }}
+              style={{ color: "#ffffff" }}
+            >
+              <MessageSquare size={17} />
+            </button>
+          )}
           {!isVideo && zoom > 1 && (
             <button
               type="button"
@@ -120,7 +138,7 @@ export function Lightbox({
           }
         }}
         onWheel={(e) => {
-          if (isVideo) {
+          if (isVideo || mediaError) {
             return;
           }
           e.preventDefault();
@@ -159,7 +177,12 @@ export function Lightbox({
           </button>
         )}
 
-        {isVideo ? (
+        {mediaError ? (
+          <div className="lightbox-error" onClick={(e) => e.stopPropagation()}>
+            <span>{t.mediaUnavailable}</span>
+            <span style={{ fontSize: 12, opacity: 0.75 }}>{current.media_filename}</span>
+          </div>
+        ) : isVideo ? (
           <video
             key={url}
             ref={videoRef}
@@ -168,6 +191,7 @@ export function Lightbox({
             autoPlay
             className="lightbox-media"
             onClick={(e) => e.stopPropagation()}
+            onError={() => setMediaError(true)}
           />
         ) : (
           <img
@@ -180,6 +204,7 @@ export function Lightbox({
               cursor: zoom > 1 ? "grab" : "zoom-in",
             }}
             onClick={(e) => e.stopPropagation()}
+            onError={() => setMediaError(true)}
             onDoubleClick={(e) => {
               e.stopPropagation();
               if (zoom > 1) {
@@ -192,12 +217,7 @@ export function Lightbox({
               if (zoom <= 1) {
                 return;
               }
-              dragRef.current = {
-                x: e.clientX,
-                y: e.clientY,
-                px: pan.x,
-                py: pan.y,
-              };
+              dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
             }}
           />
         )}

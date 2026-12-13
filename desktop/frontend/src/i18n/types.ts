@@ -52,6 +52,8 @@ export interface Translations {
   starMessage: string;
   unstarMessage: string;
   openMedia: string;
+  jumpToMessage: string;
+  mediaUnavailable: string;
   videoPreviewLabel: string;
   audioPlay: string;
   audioPause: string;

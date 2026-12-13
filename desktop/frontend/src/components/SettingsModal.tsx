@@ -5,7 +5,6 @@ import type {
   AppSettings,
   DefaultOpenOrder,
   Locale,
-  PageSizeOption,
   ThemeId,
 } from "../types/models";
 import {
@@ -172,19 +171,18 @@ export function SettingsModal({
 
           <div className="setting-group">
             <span className="setting-label">{t.pageSizeLabel}</span>
-            <select
-              className="text-input"
-              value={settings.pageSize}
-              onChange={(e) =>
-                onUpdate({ pageSize: Number(e.target.value) as PageSizeOption })
-              }
-            >
+            <div className="page-size-pills">
               {VALID_PAGE_SIZES.map((sz) => (
-                <option key={sz} value={sz}>
+                <button
+                  key={sz}
+                  type="button"
+                  className={`btn ${settings.pageSize === sz ? "btn-accent" : ""}`}
+                  onClick={() => onUpdate({ pageSize: sz })}
+                >
                   {sz}
-                </option>
+                </button>
               ))}
-            </select>
+            </div>
           </div>
 
           <div className="setting-group">

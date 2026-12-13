@@ -1,42 +1,72 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopClient } from "../api/desktopClient";
-import type {
-  DefaultOpenOrder,
-  MessageRecord,
-  PageMode,
-  PageSizeOption,
-} from "../types/models";
+import type { DefaultOpenOrder, MessageRecord, PageMode, PageSizeOption } from "../types/models";
+
+export interface ScrollMetrics {
+  scrollHeight: number;
+  scrollTop: number;
+}
+
+export type LoadingDirection = "older" | "newer" | "jump" | null;
 
 export interface ScrollIntent {
   kind: "top" | "bottom" | "seq" | "preserve-prepend";
   seq?: number;
   prevScrollHeight?: number;
+  prevScrollTop?: number;
   nonce: number;
 }
 
 interface UseChatFeedArgs {
   chatId: string | null;
-  lastReadSeq: number | null;
+  getInitialLastReadSeq: (chatId: string) => number | null;
   pageSize: PageSizeOption;
   defaultOpenOrder: DefaultOpenOrder;
 }
 
+function appendUnique(prev: MessageRecord[], incoming: MessageRecord[], prepend: boolean) {
+  const existing = new Set(prev.map((m) => m.seq_id));
+  const fresh = incoming.filter((m) => !existing.has(m.seq_id));
+  if (fresh.length === 0) {
+    return { next: prev, added: 0 };
+  }
+  return { next: prepend ? [...fresh, ...prev] : [...prev, ...fresh], added: fresh.length };
+}
+
 export function useChatFeed({
   chatId,
-  lastReadSeq,
+  getInitialLastReadSeq,
   pageSize,
   defaultOpenOrder,
 }: UseChatFeedArgs) {
   const [messages, setMessages] = useState<MessageRecord[]>([]);
   const [hasMoreBefore, setHasMoreBefore] = useState(false);
   const [hasMoreAfter, setHasMoreAfter] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loadingDirection, setLoadingDirection] = useState<LoadingDirection>(null);
   const [highlightedSeq, setHighlightedSeq] = useState<number | null>(null);
   const [scrollIntent, setScrollIntent] = useState<ScrollIntent | null>(null);
 
   const reqGenRef = useRef(0);
   const nonceRef = useRef(0);
+  const inFlightRef = useRef(false);
   const highlightTimerRef = useRef<number | null>(null);
+
+  const chatIdRef = useRef(chatId);
+  const pageSizeRef = useRef(pageSize);
+  const defaultOpenOrderRef = useRef(defaultOpenOrder);
+  const getInitialLastReadSeqRef = useRef(getInitialLastReadSeq);
+  const messagesRef = useRef(messages);
+  const hasMoreBeforeRef = useRef(hasMoreBefore);
+  const hasMoreAfterRef = useRef(hasMoreAfter);
+
+  chatIdRef.current = chatId;
+  pageSizeRef.current = pageSize;
+  defaultOpenOrderRef.current = defaultOpenOrder;
+  getInitialLastReadSeqRef.current = getInitialLastReadSeq;
+  messagesRef.current = messages;
+  hasMoreBeforeRef.current = hasMoreBefore;
+  hasMoreAfterRef.current = hasMoreAfter;
+
   const nextNonce = () => ++nonceRef.current;
 
   const triggerHighlight = useCallback((seq: number) => {
@@ -44,56 +74,62 @@ export function useChatFeed({
       window.clearTimeout(highlightTimerRef.current);
     }
     setHighlightedSeq(seq);
-    highlightTimerRef.current = window.setTimeout(() => setHighlightedSeq(null), 1800);
+    highlightTimerRef.current = window.setTimeout(() => setHighlightedSeq(null), 2000);
   }, []);
 
   const replaceWithPage = useCallback(
     async (mode: PageMode, anchorSeq: number, intent: Omit<ScrollIntent, "nonce">) => {
-      if (!chatId) {
-        return;
+      const targetChatId = chatIdRef.current;
+      if (!targetChatId) {
+        return false;
       }
       const gen = ++reqGenRef.current;
-      setLoading(true);
+      inFlightRef.current = true;
+      setLoadingDirection("jump");
       try {
-        const res = await desktopClient.getMessagesPage(chatId, {
+        const res = await desktopClient.getMessagesPage(targetChatId, {
           mode,
           anchor_seq: anchorSeq,
-          page_size: pageSize,
+          page_size: pageSizeRef.current,
         });
         if (gen !== reqGenRef.current) {
-          return;
+          return false;
         }
         setMessages(res.messages);
         setHasMoreBefore(res.has_more_before);
         setHasMoreAfter(res.has_more_after);
         setScrollIntent({ ...intent, nonce: nextNonce() });
+        return true;
       } finally {
         if (gen === reqGenRef.current) {
-          setLoading(false);
+          inFlightRef.current = false;
+          setLoadingDirection(null);
         }
       }
     },
-    [chatId, pageSize]
+    []
   );
 
   useEffect(() => {
     reqGenRef.current += 1;
+    inFlightRef.current = false;
     setMessages([]);
     setHasMoreBefore(false);
     setHasMoreAfter(false);
     setHighlightedSeq(null);
     setScrollIntent(null);
+    setLoadingDirection(null);
     if (!chatId) {
-      setLoading(false);
       return;
     }
-    const hasResume = lastReadSeq !== null && lastReadSeq > 0;
-    const mode: PageMode = hasResume ? "around" : defaultOpenOrder;
-    void replaceWithPage(mode, hasResume ? lastReadSeq : 0, {
+    const resumeSeq = getInitialLastReadSeqRef.current(chatId);
+    const hasResume = resumeSeq !== null && resumeSeq > 0;
+    const mode: PageMode = hasResume ? "around" : defaultOpenOrderRef.current;
+    void replaceWithPage(mode, hasResume ? resumeSeq : 0, {
       kind: hasResume ? "seq" : mode === "latest" ? "bottom" : "top",
-      seq: hasResume ? lastReadSeq : undefined,
+      seq: hasResume ? resumeSeq : undefined,
     });
-  }, [chatId, defaultOpenOrder, lastReadSeq, replaceWithPage]);
+  }, [chatId, replaceWithPage]);
 
   useEffect(() => {
     return () => {
@@ -103,65 +139,66 @@ export function useChatFeed({
     };
   }, []);
 
-  const loadOlder = useCallback(
-    async (prevScrollHeight: number) => {
-      const first = messages[0];
-      if (!chatId || !hasMoreBefore || loading || !first) {
+  const loadEdge = useCallback(
+    async (direction: "older" | "newer", getMetrics?: () => ScrollMetrics | null) => {
+      const targetChatId = chatIdRef.current;
+      const list = messagesRef.current;
+      const anchor = direction === "older" ? list[0] : list[list.length - 1];
+      const hasMore = direction === "older" ? hasMoreBeforeRef.current : hasMoreAfterRef.current;
+      if (!targetChatId || !hasMore || inFlightRef.current || !anchor) {
         return;
       }
       const gen = reqGenRef.current;
-      setLoading(true);
+      inFlightRef.current = true;
+      setLoadingDirection(direction);
       try {
-        const res = await desktopClient.getMessagesPage(chatId, {
-          mode: "before",
-          anchor_seq: first.seq_id,
-          page_size: pageSize,
+        const res = await desktopClient.getMessagesPage(targetChatId, {
+          mode: direction === "older" ? "before" : "after",
+          anchor_seq: anchor.seq_id,
+          page_size: pageSizeRef.current,
         });
         if (gen !== reqGenRef.current) {
           return;
         }
-        setMessages((prev) => [...res.messages, ...prev]);
-        setHasMoreBefore(res.has_more_before);
-        setScrollIntent({ kind: "preserve-prepend", prevScrollHeight, nonce: nextNonce() });
+        const metrics = getMetrics?.() ?? null;
+        let addedCount = 0;
+        setMessages((prev) => {
+          const merged = appendUnique(prev, res.messages, direction === "older");
+          addedCount = merged.added;
+          return merged.next;
+        });
+        if (direction === "older") {
+          setHasMoreBefore(res.messages.length > 0 && res.has_more_before);
+          if (addedCount > 0) {
+            setScrollIntent({
+              kind: "preserve-prepend",
+              prevScrollHeight: metrics?.scrollHeight ?? 0,
+              prevScrollTop: metrics?.scrollTop ?? 0,
+              nonce: nextNonce(),
+            });
+          }
+        } else {
+          setHasMoreAfter(res.messages.length > 0 && res.has_more_after);
+        }
       } finally {
         if (gen === reqGenRef.current) {
-          setLoading(false);
+          inFlightRef.current = false;
+          setLoadingDirection(null);
         }
       }
     },
-    [chatId, hasMoreBefore, loading, messages, pageSize]
+    []
   );
 
-  const loadNewer = useCallback(async () => {
-    const last = messages[messages.length - 1];
-    if (!chatId || !hasMoreAfter || loading || !last) {
-      return;
-    }
-    const gen = reqGenRef.current;
-    setLoading(true);
-    try {
-      const res = await desktopClient.getMessagesPage(chatId, {
-        mode: "after",
-        anchor_seq: last.seq_id,
-        page_size: pageSize,
-      });
-      if (gen !== reqGenRef.current) {
-        return;
-      }
-      setMessages((prev) => [...prev, ...res.messages]);
-      setHasMoreAfter(res.has_more_after);
-    } finally {
-      if (gen === reqGenRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [chatId, hasMoreAfter, loading, messages, pageSize]);
-
+  const loadOlder = useCallback(
+    (getMetrics: () => ScrollMetrics | null) => loadEdge("older", getMetrics),
+    [loadEdge]
+  );
+  const loadNewer = useCallback(() => loadEdge("newer"), [loadEdge]);
   const jumpToOldest = useCallback(
     () => replaceWithPage("oldest", 0, { kind: "top" }),
     [replaceWithPage]
   );
-
   const jumpToLatest = useCallback(
     () => replaceWithPage("latest", 0, { kind: "bottom" }),
     [replaceWithPage]
@@ -169,38 +206,38 @@ export function useChatFeed({
 
   const jumpToSeq = useCallback(
     async (seq: number) => {
-      if (!chatId) {
+      if (!chatIdRef.current) {
         return;
       }
-      if (messages.some((m) => m.seq_id === seq)) {
+      if (messagesRef.current.some((m) => m.seq_id === seq)) {
         setScrollIntent({ kind: "seq", seq, nonce: nextNonce() });
         triggerHighlight(seq);
         return;
       }
-      await replaceWithPage("around", seq, { kind: "seq", seq });
-      triggerHighlight(seq);
+      if (await replaceWithPage("around", seq, { kind: "seq", seq })) {
+        triggerHighlight(seq);
+      }
     },
-    [chatId, messages, replaceWithPage, triggerHighlight]
+    [replaceWithPage, triggerHighlight]
   );
 
-  const toggleStar = useCallback(
-    async (messageId: number) => {
-      if (!chatId) {
-        return;
-      }
-      const starred = await desktopClient.toggleStar(chatId, messageId);
-      setMessages((prev) =>
-        prev.map((m) => (m.id === messageId ? { ...m, is_starred: starred } : m))
-      );
-    },
-    [chatId]
-  );
+  const toggleStar = useCallback(async (messageId: number) => {
+    const targetChatId = chatIdRef.current;
+    if (!targetChatId) {
+      return;
+    }
+    const starred = await desktopClient.toggleStar(targetChatId, messageId);
+    setMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, is_starred: starred } : m))
+    );
+  }, []);
 
   return {
     messages,
     hasMoreBefore,
     hasMoreAfter,
-    loading,
+    loading: loadingDirection !== null,
+    loadingDirection,
     highlightedSeq,
     scrollIntent,
     loadOlder,

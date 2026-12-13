@@ -54,6 +54,8 @@ export const de: Translations = {
   starMessage: "Nachricht markieren",
   unstarMessage: "Markierung entfernen",
   openMedia: "Medienbetrachter öffnen",
+  jumpToMessage: "Zur Nachricht springen",
+  mediaUnavailable: "Medien nicht verfügbar",
   videoPreviewLabel: "Video",
   audioPlay: "Audio abspielen",
   audioPause: "Audio pausieren",

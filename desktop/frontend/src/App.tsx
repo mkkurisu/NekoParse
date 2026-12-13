@@ -17,6 +17,7 @@ import { useLastRead } from "./hooks/useLastRead";
 import { useWorkspaceState } from "./hooks/useWorkspaceState";
 import { getTranslations } from "./i18n";
 import type { AppSettings, DrawerTab, MessageRecord } from "./types/models";
+import { installContextMenuGuard } from "./utils/contextMenu";
 import { applyThemeToDOM, loadSettings, saveSettings } from "./utils/settings";
 
 export function App() {
@@ -30,6 +31,8 @@ export function App() {
   } | null>(null);
 
   const t = getTranslations(settings.locale);
+
+  useEffect(() => installContextMenuGuard(), []);
 
   useEffect(() => {
     applyThemeToDOM(settings);
@@ -47,6 +50,7 @@ export function App() {
 
   const ws = useWorkspaceState(settings.lastActiveChatId, t, persistActiveChat);
   const activeChat = ws.chats.find((c) => c.id === ws.activeChatId) ?? null;
+  const activeChatId = activeChat?.id ?? null;
 
   useEffect(() => {
     setActiveDrawer(null);
@@ -54,14 +58,14 @@ export function App() {
   }, [ws.activeChatId]);
 
   const feed = useChatFeed({
-    chatId: ws.activeChatId,
-    lastReadSeq: activeChat?.last_read_seq_id ?? null,
+    chatId: activeChatId,
+    getInitialLastReadSeq: ws.getLastReadSeq,
     pageSize: settings.pageSize,
     defaultOpenOrder: settings.defaultOpenOrder,
   });
 
-  const { scheduleLastRead, flushLastRead } = useLastRead(
-    ws.activeChatId,
+  const { scheduleLastRead, flushLastRead, cancelLastRead } = useLastRead(
+    activeChatId,
     ws.markLastReadSynced
   );
 
@@ -73,8 +77,26 @@ export function App() {
     ws.setActiveChatId(chatId);
   };
 
+  const handleJumpToSeq = useCallback(
+    (seq: number) => {
+      cancelLastRead();
+      void feed.jumpToSeq(seq);
+    },
+    [cancelLastRead, feed]
+  );
+
+  const handleJumpToOldest = useCallback(() => {
+    cancelLastRead();
+    void feed.jumpToOldest();
+  }, [cancelLastRead, feed]);
+
+  const handleJumpToLatest = useCallback(() => {
+    cancelLastRead();
+    void feed.jumpToLatest();
+  }, [cancelLastRead, feed]);
+
   const openLightbox = (target: MessageRecord, pool?: MessageRecord[]) => {
-    const list =
+    const rawPool =
       pool ??
       feed.messages.filter(
         (m) =>
@@ -84,8 +106,9 @@ export function App() {
             m.media_type === "sticker" ||
             m.media_type === "video")
       );
-    const idx = Math.max(0, list.findIndex((m) => m.id === target.id));
-    setLightboxState({ items: list.length > 0 ? list : [target], index: idx });
+    const list = rawPool.filter((m) => Boolean(m.media_filename));
+    const found = list.findIndex((m) => m.id === target.id);
+    setLightboxState(found >= 0 ? { items: list, index: found } : { items: [target], index: 0 });
   };
 
   return (
@@ -114,9 +137,7 @@ export function App() {
           t={t}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
           onChangeSelf={(pid) => void ws.changeSelfParticipant(pid)}
-          onToggleDrawer={(tab) =>
-            setActiveDrawer((prev) => (prev === tab ? null : tab))
-          }
+          onToggleDrawer={(tab) => setActiveDrawer((prev) => (prev === tab ? null : tab))}
         />
 
         <div className="workspace-body">
@@ -127,16 +148,16 @@ export function App() {
               hasMoreBefore={feed.hasMoreBefore}
               hasMoreAfter={feed.hasMoreAfter}
               loading={feed.loading}
+              loadingDirection={feed.loadingDirection}
               highlightedSeq={feed.highlightedSeq}
               scrollIntent={feed.scrollIntent}
-              lowEndMode={settings.lowEndMode}
               mediaOrigin={ws.mediaOrigin}
               locale={settings.locale}
               t={t}
-              onLoadOlder={(h) => void feed.loadOlder(h)}
+              onLoadOlder={(getMetrics) => void feed.loadOlder(getMetrics)}
               onLoadNewer={() => void feed.loadNewer()}
-              onJumpToOldest={() => void feed.jumpToOldest()}
-              onJumpToLatest={() => void feed.jumpToLatest()}
+              onJumpToOldest={handleJumpToOldest}
+              onJumpToLatest={handleJumpToLatest}
               onToggleStar={(id) => void feed.toggleStar(id)}
               onOpenLightbox={(m) => openLightbox(m)}
               onVisibleSeq={scheduleLastRead}
@@ -150,33 +171,19 @@ export function App() {
             />
           )}
 
-          <RightDrawer
-            activeTab={activeDrawer}
-            t={t}
-            onClose={() => setActiveDrawer(null)}
-          >
+          <RightDrawer activeTab={activeDrawer} t={t} onClose={() => setActiveDrawer(null)}>
             {activeChat && activeDrawer === "search" && (
-              <SearchPanel
-                chatId={activeChat.id}
-                locale={settings.locale}
-                t={t}
-                onJumpToSeq={(seq) => void feed.jumpToSeq(seq)}
-              />
+              <SearchPanel chatId={activeChat.id} locale={settings.locale} t={t} onJumpToSeq={handleJumpToSeq} />
             )}
             {activeChat && activeDrawer === "dates" && (
-              <DateJumpPanel
-                chatId={activeChat.id}
-                locale={settings.locale}
-                t={t}
-                onJumpToSeq={(seq) => void feed.jumpToSeq(seq)}
-              />
+              <DateJumpPanel chatId={activeChat.id} locale={settings.locale} t={t} onJumpToSeq={handleJumpToSeq} />
             )}
             {activeChat && activeDrawer === "starred" && (
               <StarredPanel
                 chatId={activeChat.id}
                 locale={settings.locale}
                 t={t}
-                onJumpToSeq={(seq) => void feed.jumpToSeq(seq)}
+                onJumpToSeq={handleJumpToSeq}
                 onUnstar={(id) => void feed.toggleStar(id)}
               />
             )}
@@ -187,7 +194,7 @@ export function App() {
                 locale={settings.locale}
                 t={t}
                 onOpenLightbox={(m, list) => openLightbox(m, list)}
-                onJumpToSeq={(seq) => void feed.jumpToSeq(seq)}
+                onJumpToSeq={handleJumpToSeq}
               />
             )}
           </RightDrawer>
@@ -211,6 +218,7 @@ export function App() {
           onIndexChange={(idx) =>
             setLightboxState((prev) => (prev ? { ...prev, index: idx } : null))
           }
+          onJumpToSeq={handleJumpToSeq}
           onClose={() => setLightboxState(null)}
         />
       )}

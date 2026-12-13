@@ -38,11 +38,19 @@ export function useLastRead(
     [chatId, flush]
   );
 
+  const cancelLastRead = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    pendingRef.current = null;
+  }, []);
+
   useEffect(() => {
     return () => {
       flush();
     };
   }, [chatId, flush]);
 
-  return { scheduleLastRead, flushLastRead: flush };
+  return { scheduleLastRead, flushLastRead: flush, cancelLastRead };
 }

@@ -1,4 +1,5 @@
-import { FileText, Film } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FileText, Film, ImageOff } from "lucide-react";
 import { buildMediaUrl } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { MessageRecord } from "../types/models";
@@ -17,15 +18,35 @@ export function MediaContent({
   t,
   onOpenLightbox,
 }: MediaContentProps) {
-  if (!message.media_filename || !message.media_type) {
+  const filename = message.media_filename;
+  const mediaType = message.media_type;
+  const url = filename ? buildMediaUrl(message.chat_id, filename, mediaOrigin) : "";
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [url]);
+
+  if (!filename || !mediaType) {
     return null;
   }
 
-  const url = buildMediaUrl(message.chat_id, message.media_filename, mediaOrigin);
+  const renderFallback = () => (
+    <div className="media-error-card" title={filename}>
+      <ImageOff size={16} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontWeight: 500 }}>{t.mediaUnavailable}</div>
+        <div className="media-error-name">{filename}</div>
+      </div>
+    </div>
+  );
 
-  switch (message.media_type) {
+  switch (mediaType) {
     case "image":
     case "gif":
+      if (failed) {
+        return renderFallback();
+      }
       return (
         <button
           type="button"
@@ -35,13 +56,17 @@ export function MediaContent({
         >
           <img
             src={url}
-            alt={message.media_filename}
+            alt={filename}
             className="media-img"
             loading="lazy"
+            onError={() => setFailed(true)}
           />
         </button>
       );
     case "sticker":
+      if (failed) {
+        return renderFallback();
+      }
       return (
         <button
           type="button"
@@ -51,9 +76,10 @@ export function MediaContent({
         >
           <img
             src={url}
-            alt={message.media_filename}
+            alt={filename}
             className="media-sticker"
             loading="lazy"
+            onError={() => setFailed(true)}
           />
         </button>
       );
@@ -67,20 +93,8 @@ export function MediaContent({
         >
           <Film size={20} style={{ color: "var(--accent)", flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 12.5 }}>
-              {t.videoPreviewLabel}
-            </div>
-            <div
-              style={{
-                fontSize: 11.5,
-                color: "var(--text-secondary)",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {message.media_filename}
-            </div>
+            <div style={{ fontWeight: 600, fontSize: 12.5 }}>{t.videoPreviewLabel}</div>
+            <div className="media-error-name">{filename}</div>
           </div>
         </button>
       );
@@ -88,12 +102,7 @@ export function MediaContent({
       return <AudioPlayer src={url} t={t} />;
     case "document":
       return (
-        <a
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          className="media-doc-link"
-        >
+        <a href={url} target="_blank" rel="noreferrer" className="media-doc-link">
           <FileText size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />
           <span
             style={{
@@ -103,7 +112,7 @@ export function MediaContent({
               maxWidth: 250,
             }}
           >
-            {message.media_filename}
+            {filename}
           </span>
         </a>
       );

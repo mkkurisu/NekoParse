@@ -31,7 +31,10 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   if (message.is_system) {
     return (
-      <div className="system-pill" data-seq={message.seq_id}>
+      <div
+        className={`system-pill ${highlighted ? "highlighted" : ""}`}
+        data-seq-id={message.seq_id}
+      >
         {message.body}
       </div>
     );
@@ -41,7 +44,7 @@ export function MessageBubble({
 
   return (
     <div
-      data-seq={message.seq_id}
+      data-seq-id={message.seq_id}
       className={`msg-row ${isSelf ? "self" : "other"} ${
         highlighted ? "highlighted" : ""
       }`}

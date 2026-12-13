@@ -45,7 +45,7 @@
 .chat-feed-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 14px 18px 24px;
+  padding: 14px 66px 84px 18px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -54,6 +54,21 @@
 .feed-chunk-btn {
   align-self: center;
   margin: 6px 0;
+}
+
+.feed-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  animation: feed-spin 0.7s linear infinite;
+}
+
+@keyframes feed-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .date-divider {
@@ -111,9 +126,20 @@
   border-color: rgba(var(--accent-rgb), 0.34);
 }
 
-.msg-row.highlighted .msg-bubble {
+.msg-row.highlighted .msg-bubble,
+.system-pill.highlighted {
   outline: 2px solid var(--accent);
   box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.22);
+  animation: msg-highlight-pulse 2s ease-out;
+}
+
+@keyframes msg-highlight-pulse {
+  0% {
+    box-shadow: 0 0 0 8px rgba(var(--accent-rgb), 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.22);
+  }
 }
 
 .msg-sender {
@@ -155,7 +181,7 @@
 
 .floating-jumps {
   position: absolute;
-  right: 16px;
+  right: 14px;
   bottom: 16px;
   display: flex;
   flex-direction: column;
@@ -175,6 +201,10 @@
   align-items: center;
   justify-content: center;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+html[data-low-end="true"] .jump-fab {
+  background: var(--bg-modal-solid);
 }
 
 .jump-fab:hover {

@@ -1,10 +1,33 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { desktopClient } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
 import type { Locale, SearchHit } from "../types/models";
 import { formatDateHeading, formatNumber, formatTime } from "../utils/format";
 
 const PAGE_SIZE = 40;
+
+function renderSnippet(text: string): ReactNode {
+  const parts: ReactNode[] = [];
+  const regex = /\[([^\]]+)\]/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    parts.push(
+      <mark key={`m-${key++}`} className="search-highlight">
+        {match[1]}
+      </mark>
+    );
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts.length > 0 ? parts : text;
+}
 
 interface SearchPanelProps {
   chatId: string;
@@ -107,7 +130,9 @@ export function SearchPanel({
               {formatTime(hit.message.timestamp_ms, locale)}
             </span>
           </div>
-          <div style={{ fontSize: 13 }}>{hit.snippet || hit.message.body}</div>
+          <div className="search-snippet">
+            {renderSnippet(hit.snippet || hit.message.body)}
+          </div>
         </button>
       ))}
 

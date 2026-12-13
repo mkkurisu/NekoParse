@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopClient, onImportProgress } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
 import type { ChatRecord, ImportProgress, Participant } from "../types/models";
@@ -16,9 +16,19 @@ export function useWorkspaceState(
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const lastReadMapRef = useRef<Map<string, number>>(new Map());
 
   const refreshChats = useCallback(async () => {
     const list = await desktopClient.listChats();
+    for (const c of list) {
+      if (
+        c.last_read_seq_id !== null &&
+        c.last_read_seq_id > 0 &&
+        !lastReadMapRef.current.has(c.id)
+      ) {
+        lastReadMapRef.current.set(c.id, c.last_read_seq_id);
+      }
+    }
     setChats(list);
     setActiveChatId((prev) => {
       if (prev && list.some((c) => c.id === prev)) {
@@ -103,6 +113,7 @@ export function useWorkspaceState(
   const deleteChat = useCallback(
     async (chatId: string) => {
       await desktopClient.deleteChat(chatId);
+      lastReadMapRef.current.delete(chatId);
       await refreshChats();
     },
     [refreshChats]
@@ -124,10 +135,13 @@ export function useWorkspaceState(
   );
 
   const markLastReadSynced = useCallback((chatId: string, seq: number) => {
-    setChats((prev) =>
-      prev.map((c) => (c.id === chatId ? { ...c, last_read_seq_id: seq } : c))
-    );
+    lastReadMapRef.current.set(chatId, seq);
   }, []);
+
+  const getLastReadSeq = useCallback(
+    (chatId: string): number | null => lastReadMapRef.current.get(chatId) ?? null,
+    []
+  );
 
   return {
     bootSplash,
@@ -144,5 +158,6 @@ export function useWorkspaceState(
     deleteChat,
     changeSelfParticipant,
     markLastReadSynced,
+    getLastReadSeq,
   };
 }

@@ -60,11 +60,14 @@ export function AudioPlayer({ src, t }: AudioPlayerProps) {
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onLoadedMetadata={(e) => {
+          const dur = e.currentTarget.duration;
+          setDuration(Number.isFinite(dur) ? dur : 0);
+        }}
       />
       <button
         type="button"
-        className="icon-btn"
+        className="icon-btn audio-play-btn"
         onClick={togglePlay}
         title={playing ? t.audioPause : t.audioPlay}
         aria-label={playing ? t.audioPause : t.audioPlay}
