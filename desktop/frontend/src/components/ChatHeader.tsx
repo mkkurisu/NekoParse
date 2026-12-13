@@ -43,7 +43,7 @@ export function ChatHeader({
             <PanelLeftOpen size={18} />
           </button>
         )}
-        <div className="chat-header-title">
+        <div className="chat-header-title" title={chat ? chat.title : t.appName}>
           {chat ? chat.title : t.appName}
         </div>
       </div>
@@ -68,42 +68,44 @@ export function ChatHeader({
             ))}
           </select>
 
-          <button
-            type="button"
-            className={`icon-btn ${activeDrawer === "search" ? "active" : ""}`}
-            title={t.search}
-            aria-label={t.search}
-            onClick={() => onToggleDrawer("search")}
-          >
-            <Search size={17} />
-          </button>
-          <button
-            type="button"
-            className={`icon-btn ${activeDrawer === "dates" ? "active" : ""}`}
-            title={t.dateJump}
-            aria-label={t.dateJump}
-            onClick={() => onToggleDrawer("dates")}
-          >
-            <Calendar size={17} />
-          </button>
-          <button
-            type="button"
-            className={`icon-btn ${activeDrawer === "starred" ? "active" : ""}`}
-            title={t.starred}
-            aria-label={t.starred}
-            onClick={() => onToggleDrawer("starred")}
-          >
-            <Star size={17} />
-          </button>
-          <button
-            type="button"
-            className={`icon-btn ${activeDrawer === "gallery" ? "active" : ""}`}
-            title={t.mediaGallery}
-            aria-label={t.mediaGallery}
-            onClick={() => onToggleDrawer("gallery")}
-          >
-            <Images size={17} />
-          </button>
+          <div className="chat-header-actions">
+            <button
+              type="button"
+              className={`icon-btn ${activeDrawer === "search" ? "active" : ""}`}
+              title={t.search}
+              aria-label={t.search}
+              onClick={() => onToggleDrawer("search")}
+            >
+              <Search size={17} />
+            </button>
+            <button
+              type="button"
+              className={`icon-btn ${activeDrawer === "dates" ? "active" : ""}`}
+              title={t.dateJump}
+              aria-label={t.dateJump}
+              onClick={() => onToggleDrawer("dates")}
+            >
+              <Calendar size={17} />
+            </button>
+            <button
+              type="button"
+              className={`icon-btn ${activeDrawer === "starred" ? "active" : ""}`}
+              title={t.starred}
+              aria-label={t.starred}
+              onClick={() => onToggleDrawer("starred")}
+            >
+              <Star size={17} />
+            </button>
+            <button
+              type="button"
+              className={`icon-btn ${activeDrawer === "gallery" ? "active" : ""}`}
+              title={t.mediaGallery}
+              aria-label={t.mediaGallery}
+              onClick={() => onToggleDrawer("gallery")}
+            >
+              <Images size={17} />
+            </button>
+          </div>
         </div>
       )}
     </header>

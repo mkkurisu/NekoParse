@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -35,7 +34,7 @@ type ThumbCache struct {
 
 // NewThumbCache creates a disk-backed thumbnail cache with optional ffmpeg extraction.
 func NewThumbCache(thumbsDir string, resolver media.RootResolver) *ThumbCache {
-	ffmpegPath, _ := exec.LookPath("ffmpeg")
+	ffmpegPath, _ := findFFmpeg()
 	return &ThumbCache{
 		thumbsDir:  thumbsDir,
 		resolver:   resolver,

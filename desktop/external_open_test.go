@@ -19,6 +19,14 @@ func TestResolveExternalMediaPath(t *testing.T) {
 	if err := os.WriteFile(validFile, []byte("mp4"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	turkishPDF := filepath.Join(mediaDir, "2026-2027 Güz Yarıyılı Yarıyıl İçi Sınav Programı.pdf")
+	if err := os.WriteFile(turkishPDF, []byte("%PDF-1.4-tr"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	nfcPDF := filepath.Join(mediaDir, "2025-2026 Bahar Yarıyılı Bütünleme Sınav Programı.pdf")
+	if err := os.WriteFile(nfcPDF, []byte("%PDF-1.4-nfc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	outsideFile := filepath.Join(tmp, "secret.txt")
 	if err := os.WriteFile(outsideFile, []byte("secret"), 0o644); err != nil {
 		t.Fatal(err)
@@ -43,10 +51,24 @@ func TestResolveExternalMediaPath(t *testing.T) {
 		t.Fatalf("expected %q, got %q err=%v", validFile, got, err)
 	}
 
+	gotTR, err := resolveExternalMediaPath(d, "chat-ext", "2026-2027 Güz Yarıyılı Yarıyıl İçi Sınav Programı.pdf")
+	if err != nil || gotTR != turkishPDF {
+		t.Fatalf("expected %q, got %q err=%v", turkishPDF, gotTR, err)
+	}
+
+	nfdName := "2025-2026 Bahar Yarıyılı Bu\u0308tu\u0308nleme Sınav Programı.pdf"
+	for _, variant := range []string{nfdName, "\u200e" + nfdName} {
+		gotNFD, err := resolveExternalMediaPath(d, "chat-ext", variant)
+		if err != nil || gotNFD != nfcPDF {
+			t.Fatalf("expected %q for %q, got %q err=%v", nfcPDF, variant, gotNFD, err)
+		}
+	}
+
 	badNames := []string{
 		"",
 		"../secret.txt",
 		`..\secret.txt`,
+		".\u200e./secret.txt",
 		"subdir",
 		"subdir/file.mp4",
 		"missing.mp4",

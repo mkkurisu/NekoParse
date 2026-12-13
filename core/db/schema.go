@@ -111,7 +111,12 @@ func Open(dbPath string) (*Database, error) {
 		_ = conn.Close()
 		return nil, fmt.Errorf("init fts triggers: %w", err)
 	}
-	return &Database{conn: conn}, nil
+	d := &Database{conn: conn}
+	if err := d.normalizeLegacyChatTitles(); err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("normalize chat titles: %w", err)
+	}
+	return d, nil
 }
 
 // Close closes the underlying SQLite connection.

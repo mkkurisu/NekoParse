@@ -98,17 +98,64 @@ const OMITTED_MEDIA_SET = new Set([
   "gif omitted",
 ]);
 
-export function isOmittedMediaBody(body: string): boolean {
+const DELETED_SELF_SET = new Set([
+  "bu mesajı sildiniz",
+  "bu mesaji sildiniz",
+  "you deleted this message",
+  "du hast diese nachricht gelöscht",
+]);
+
+const DELETED_OTHER_SET = new Set([
+  "bu mesaj silindi",
+  "this message was deleted",
+  "diese nachricht wurde gelöscht",
+]);
+
+export function parseOmittedMediaBody(body: string): { remainder: string } | null {
   if (!body) {
-    return false;
+    return null;
+  }
+  const lines = body.split(/\r?\n/);
+  const firstNormalized = (lines[0] ?? "")
+    .replace(INVISIBLE_MARKS_RE, "")
+    .trim()
+    .replace(/^<+|>+$/g, "")
+    .replace(/\u0307/g, "")
+    .trim()
+    .toLowerCase();
+  if (!OMITTED_MEDIA_SET.has(firstNormalized)) {
+    return null;
+  }
+  const remainder = lines
+    .slice(1)
+    .join("\n")
+    .replace(INVISIBLE_MARKS_RE, "")
+    .trim();
+  return { remainder };
+}
+
+export function isOmittedMediaBody(body: string): boolean {
+  return parseOmittedMediaBody(body) !== null;
+}
+
+export function detectDeletedMessageKind(body: string): "self" | "other" | null {
+  if (!body) {
+    return null;
   }
   const normalized = body
     .replace(INVISIBLE_MARKS_RE, "")
     .trim()
-    .replace(/^<+|>+$/g, "")
+    .replace(/\.+$/, "")
+    .replace(/\u0307/g, "")
     .trim()
     .toLowerCase();
-  return OMITTED_MEDIA_SET.has(normalized);
+  if (DELETED_SELF_SET.has(normalized)) {
+    return "self";
+  }
+  if (DELETED_OTHER_SET.has(normalized)) {
+    return "other";
+  }
+  return null;
 }
 
 export function formatMediaFallbackLabel(

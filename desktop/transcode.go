@@ -32,7 +32,7 @@ type TranscodeCache struct {
 
 // NewTranscodeCache initializes an optional system-FFmpeg transcode cache (zero bundled binaries).
 func NewTranscodeCache(cacheDir string, resolver media.RootResolver) *TranscodeCache {
-	ffmpegPath, _ := exec.LookPath("ffmpeg")
+	ffmpegPath, _ := findFFmpeg()
 	return &TranscodeCache{
 		cacheDir: cacheDir, resolver: resolver, ffmpegPath: ffmpegPath,
 		sem: make(chan struct{}, 1), inflight: make(map[string]*transcodeJob),

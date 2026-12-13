@@ -83,7 +83,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetPath, ok := safeJoinFile(root, filename)
+	targetPath, ok := ResolveSafeFile(root, filename)
 	if !ok {
 		http.Error(w, "invalid media path", http.StatusBadRequest)
 		return
@@ -106,11 +106,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if ct := detectMIME(filename); ct != "" {
+	diskName := filepath.Base(targetPath)
+	if ct := detectMIME(diskName); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	http.ServeContent(w, r, filename, info.ModTime(), f)
+	http.ServeContent(w, r, diskName, info.ModTime(), f)
 }
 
 func (h *Handler) resolveRoot(chatID string) (string, error) {
@@ -145,38 +146,6 @@ func parseMediaPath(rawPath string) (chatID, filename string, ok bool) {
 		return "", "", false
 	}
 	return chatID, filename, true
-}
-
-func isSafeSegment(seg string) bool {
-	if seg == "" || seg == "." || seg == ".." || strings.Contains(seg, "..") {
-		return false
-	}
-	return !strings.ContainsAny(seg, `/\:`)
-}
-
-// ResolveSafeFile validates filename and resolves it safely inside root.
-func ResolveSafeFile(root, filename string) (string, bool) {
-	if !isSafeSegment(filename) {
-		return "", false
-	}
-	return safeJoinFile(root, filename)
-}
-
-func safeJoinFile(root, filename string) (string, bool) {
-	absRoot, err := filepath.Abs(root)
-	if err != nil {
-		return "", false
-	}
-	target := filepath.Join(absRoot, filepath.Base(filename))
-	absTarget, err := filepath.Abs(target)
-	if err != nil {
-		return "", false
-	}
-	rel, err := filepath.Rel(absRoot, absTarget)
-	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", false
-	}
-	return absTarget, true
 }
 
 func detectMIME(filename string) string {

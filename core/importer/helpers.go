@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mkkurisu/NekoParse/core/db"
 	"github.com/mkkurisu/NekoParse/core/models"
-	"github.com/mkkurisu/NekoParse/core/parser"
 )
 
 // ProgressFunc receives throttled import stage updates.
@@ -78,33 +78,7 @@ func deriveTitle(sourceName, txtName string) string {
 }
 
 func cleanChatTitle(raw string) string {
-	s := parser.StripInvisibleMarkers(raw)
-	s = strings.ReplaceAll(s, "\u202f", " ")
-	s = strings.ReplaceAll(s, "\u00a0", " ")
-	s = strings.Join(strings.Fields(s), " ")
-	if s == "" {
-		return ""
-	}
-	lower := strings.ToLower(s)
-	for _, prefix := range []string{
-		"whatsapp chat with ",
-		"whatsapp chat - ",
-		"whatsapp sohbet - ",
-		"whatsapp-chat mit ",
-	} {
-		if strings.HasPrefix(lower, prefix) {
-			s = strings.TrimSpace(s[len(prefix):])
-			lower = strings.ToLower(s)
-			break
-		}
-	}
-	for _, suffix := range []string{" ile whatsapp sohbeti"} {
-		if strings.HasSuffix(lower, suffix) {
-			s = strings.TrimSpace(s[:len(s)-len(suffix)])
-			break
-		}
-	}
-	return strings.Join(strings.Fields(s), " ")
+	return db.CleanChatTitle(raw)
 }
 
 type txtCandidate struct {

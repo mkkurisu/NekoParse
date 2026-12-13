@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
-	"runtime"
 
 	"github.com/mkkurisu/NekoParse/core/db"
 	"github.com/mkkurisu/NekoParse/core/media"
@@ -47,17 +45,4 @@ func resolveExternalMediaPath(database *db.Database, chatID, filename string) (s
 		return "", errors.New("media path points to a directory")
 	}
 	return targetPath, nil
-}
-
-func launchSystemFile(targetPath string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", targetPath)
-	case "darwin":
-		cmd = exec.Command("open", targetPath)
-	default:
-		cmd = exec.Command("xdg-open", targetPath)
-	}
-	return cmd.Start()
 }

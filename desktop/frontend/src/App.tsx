@@ -12,6 +12,7 @@ import { SearchPanel } from "./components/SearchPanel";
 import { SettingsModal } from "./components/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
 import { StarredPanel } from "./components/StarredPanel";
+import { ToastBanner } from "./components/ToastBanner";
 import { useChatFeed } from "./hooks/useChatFeed";
 import { useLastRead } from "./hooks/useLastRead";
 import { useLightboxState } from "./hooks/useLightboxState";
@@ -225,6 +226,8 @@ export function App() {
         t={t}
         onDismissError={() => ws.setImportError(null)}
       />
+
+      <ToastBanner t={t} />
 
       {ws.bootSplash && (
         <div className="boot-splash">

@@ -172,3 +172,52 @@ func TestSearchMessagesBySenderPhoneFragment(t *testing.T) {
 		t.Fatalf("compact phone search expected 3, got %d err=%v", compactRes.Total, err)
 	}
 }
+
+func TestNormalizeLegacyChatTitlesOnOpen(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "legacy_titles.db")
+	d, err := Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct {
+		id    string
+		title string
+	}{
+		{"c1", "\u200eAyşe  Yılmaz ile WhatsApp Sohbeti"},
+		{"c2", "WhatsApp Chat with  Bob "},
+		{"c3", "WhatsApp-Chat mit  Clara"},
+	} {
+		if _, err := d.conn.Exec(
+			`INSERT INTO chats(id, title, media_root_path, message_count, created_at_ms) VALUES (?, ?, '', 0, 1000)`,
+			row.id, row.title,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.conn.Exec(`DELETE FROM app_meta WHERE key = ?`, chatTitlesCleanMetaKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+
+	want := map[string]string{"c1": "Ayşe Yılmaz", "c2": "Bob", "c3": "Clara"}
+	for id, exp := range want {
+		chat, err := reopened.GetChat(id)
+		if err != nil {
+			t.Fatalf("GetChat(%s): %v", id, err)
+		}
+		if chat.Title != exp {
+			t.Fatalf("chat %s title expected %q, got %q", id, exp, chat.Title)
+		}
+	}
+	if val, ok, err := reopened.GetMeta(chatTitlesCleanMetaKey); err != nil || !ok || val != "1" {
+		t.Fatalf("expected meta %q='1', got val=%q ok=%v err=%v", chatTitlesCleanMetaKey, val, ok, err)
+	}
+}

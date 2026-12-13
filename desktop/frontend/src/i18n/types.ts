@@ -54,6 +54,8 @@ export interface Translations {
   galleryTotal: string;
   viewOnceMedia: string;
   mediaOmitted: string;
+  deletedMessageSelf: string;
+  deletedMessageOther: string;
   mediaLabels: Record<MediaType, string>;
   editedTag: string;
   deletedTag: string;
@@ -61,6 +63,7 @@ export interface Translations {
   unstarMessage: string;
   openMedia: string;
   openInSystemPlayer: string;
+  openMediaError: string;
   jumpToMessage: string;
   mediaUnavailable: string;
   videoCodecFallback: string;

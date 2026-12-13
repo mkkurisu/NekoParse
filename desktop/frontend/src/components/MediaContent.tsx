@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, FileText, ImageOff } from "lucide-react";
-import { buildMediaUrl, desktopClient } from "../api/desktopClient";
+import { buildMediaUrl } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { MessageRecord } from "../types/models";
 import { isVideoFilename } from "../utils/mediaHelpers";
+import { openMediaExternalWithToast } from "../utils/toast";
 import { AudioPlayer } from "./AudioPlayer";
 import { VideoThumb } from "./VideoThumb";
 
@@ -148,7 +149,7 @@ export function MediaContent({
           type="button"
           className="media-doc-link"
           title={t.openInSystemPlayer}
-          onClick={() => void desktopClient.openMediaExternal(message.chat_id, filename)}
+          onClick={() => void openMediaExternalWithToast(message.chat_id, filename, t)}
         >
           <FileText size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />
           <span

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { buildMediaUrl, buildTranscodeUrl, desktopClient } from "../api/desktopClient";
+import { buildMediaUrl, buildTranscodeUrl } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import type { LightboxLoadMoreResult } from "../utils/mediaHelpers";
 import { isVideoFilename } from "../utils/mediaHelpers";
+import { openMediaExternalWithToast } from "../utils/toast";
 import { LightboxStageContent, type MediaErrorKind } from "./LightboxStageContent";
 import { LightboxToolbar } from "./LightboxToolbar";
 
@@ -123,7 +124,7 @@ export function Lightbox({
     !(current.media_type === "gif" && isVideoFilename(filename));
 
   const openExternal = () => {
-    void desktopClient.openMediaExternal(current.chat_id, filename);
+    void openMediaExternalWithToast(current.chat_id, filename, t);
   };
 
   return (

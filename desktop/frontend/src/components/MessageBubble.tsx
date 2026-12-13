@@ -1,9 +1,10 @@
-import { EyeOff, ImageOff, Star } from "lucide-react";
+import { Ban, EyeOff, ImageOff, Star } from "lucide-react";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import {
+  detectDeletedMessageKind,
   formatTime,
-  isOmittedMediaBody,
+  parseOmittedMediaBody,
   sanitizeMessageBody,
   senderColor,
 } from "../utils/format";
@@ -44,8 +45,9 @@ export function MessageBubble({
   }
 
   const cleanBody = sanitizeMessageBody(message.body, message.media_filename);
-  const isOmitted = !message.media_filename && isOmittedMediaBody(cleanBody);
-  const poll = !message.media_filename && !isOmitted ? parsePoll(cleanBody) : null;
+  const deletedKind = !message.media_filename ? detectDeletedMessageKind(cleanBody) : null;
+  const omitted = !message.media_filename && !deletedKind ? parseOmittedMediaBody(cleanBody) : null;
+  const poll = !message.media_filename && !deletedKind && !omitted ? parsePoll(cleanBody) : null;
 
   return (
     <div
@@ -78,10 +80,20 @@ export function MessageBubble({
           onOpenLightbox={onOpenLightbox}
         />
 
-        {isOmitted ? (
-          <div className="media-omitted-badge">
-            <ImageOff size={14} />
-            <span>{t.mediaOmitted}</span>
+        {deletedKind ? (
+          <div className="deleted-msg-badge">
+            <Ban size={14} />
+            <span>{deletedKind === "self" ? t.deletedMessageSelf : t.deletedMessageOther}</span>
+          </div>
+        ) : omitted ? (
+          <div className="media-omitted-wrap">
+            <div className="media-omitted-badge">
+              <ImageOff size={14} />
+              <span>{t.mediaOmitted}</span>
+            </div>
+            {omitted.remainder !== "" && (
+              <div className="msg-body media-omitted-caption">{omitted.remainder}</div>
+            )}
           </div>
         ) : poll ? (
           <PollCard poll={poll} locale={locale} t={t} />
@@ -91,7 +103,7 @@ export function MessageBubble({
 
         <div className="msg-meta">
           {message.is_edited && <span className="msg-tag">{t.editedTag}</span>}
-          {message.is_deleted && <span className="msg-tag">{t.deletedTag}</span>}
+          {message.is_deleted && !deletedKind && <span className="msg-tag">{t.deletedTag}</span>}
           <span>{formatTime(message.timestamp_ms, locale)}</span>
           <button
             type="button"

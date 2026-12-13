@@ -148,8 +148,32 @@ html[data-low-end="true"] .modal-dialog {
   gap: 8px;
 }
 
-html[data-low-end="true"] .import-banner {
+html[data-low-end="true"] .import-banner,
+html[data-low-end="true"] .toast-banner {
   background: var(--bg-solid-modal);
+}
+
+.toast-banner {
+  position: fixed;
+  right: 18px;
+  top: 66px;
+  max-width: min(420px, calc(100vw - 36px));
+  padding: 9px 10px 9px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: var(--bg-elevated);
+  backdrop-filter: var(--blur-surface);
+  box-shadow: var(--shadow-modal);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toast-banner-text {
+  font-size: 12.5px;
+  line-height: 1.35;
+  word-break: break-word;
 }
 
 .progress-track {

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { EyeOff, ImageOff, Star } from "lucide-react";
+import { Ban, EyeOff, ImageOff, Star } from "lucide-react";
 import { desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import {
+  detectDeletedMessageKind,
   formatDateHeading,
   formatMediaFallbackLabel,
   formatTime,
-  isOmittedMediaBody,
+  parseOmittedMediaBody,
   sanitizeMessageBody,
 } from "../utils/format";
 
@@ -67,7 +68,8 @@ export function StarredPanel({
     <>
       {items.map((msg) => {
         const cleanBody = sanitizeMessageBody(msg.body, msg.media_filename);
-        const isOmitted = !msg.media_filename && isOmittedMediaBody(cleanBody);
+        const deletedKind = !msg.media_filename ? detectDeletedMessageKind(cleanBody) : null;
+        const omitted = !msg.media_filename && !deletedKind ? parseOmittedMediaBody(cleanBody) : null;
         const isViewOnce = cleanBody === "" && msg.is_empty_placeholder;
         const fallback =
           cleanBody === "" && !isViewOnce ? formatMediaFallbackLabel(msg, t) : "";
@@ -104,10 +106,22 @@ export function StarredPanel({
                   <EyeOff size={13} />
                   <span>{t.viewOnceMedia}</span>
                 </span>
-              ) : isOmitted ? (
-                <span className="media-omitted-badge">
-                  <ImageOff size={13} />
-                  <span>{t.mediaOmitted}</span>
+              ) : deletedKind ? (
+                <span className="deleted-msg-badge">
+                  <Ban size={13} />
+                  <span>
+                    {deletedKind === "self" ? t.deletedMessageSelf : t.deletedMessageOther}
+                  </span>
+                </span>
+              ) : omitted ? (
+                <span className="media-omitted-wrap">
+                  <span className="media-omitted-badge">
+                    <ImageOff size={13} />
+                    <span>{t.mediaOmitted}</span>
+                  </span>
+                  {omitted.remainder !== "" && (
+                    <span className="media-omitted-caption">{omitted.remainder}</span>
+                  )}
                 </span>
               ) : (
                 cleanBody || fallback

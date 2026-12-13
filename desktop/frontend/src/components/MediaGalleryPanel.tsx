@@ -4,6 +4,7 @@ import { formatMessage, type Translations } from "../i18n";
 import type { GalleryCategory, Locale, MediaSenderCount, MessageRecord } from "../types/models";
 import { formatNumber } from "../utils/format";
 import type { LightboxLoadMoreResult, LightboxPagination } from "../utils/mediaHelpers";
+import { openMediaExternalWithToast } from "../utils/toast";
 import { GalleryListRow, GalleryVisualTile } from "./MediaGalleryItem";
 
 const CATEGORIES: readonly GalleryCategory[] = ["image", "gif", "video", "audio", "sticker", "document"];
@@ -213,7 +214,7 @@ export function MediaGalleryPanel({
             onPrimaryAction={(item) => {
               if (category === "document") {
                 if (item.media_filename) {
-                  void desktopClient.openMediaExternal(chatId, item.media_filename);
+                  void openMediaExternalWithToast(chatId, item.media_filename, t);
                 }
                 return;
               }

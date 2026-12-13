@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -80,5 +81,47 @@ func TestMediaHandlerRangeMIMEAndTraversal(t *testing.T) {
 	h.ServeHTTP(recMiss, reqMiss)
 	if recMiss.Code != http.StatusNotFound {
 		t.Fatalf("missing expected 404, got %d", recMiss.Code)
+	}
+}
+
+func TestMediaResolveUnicodeSpacesAndNFD(t *testing.T) {
+	root := t.TempDir()
+	turkishPDF := "2026-2027 Güz Yarıyılı Yarıyıl İçi Sınav Programı.pdf"
+	nfcPDF := "2025-2026 Bahar Yarıyılı Bütünleme Sınav Programı.pdf"
+	nfdPDF := "2025-2026 Bahar Yarıyılı Bu\u0308tu\u0308nleme Sınav Programı.pdf"
+
+	if err := os.WriteFile(filepath.Join(root, turkishPDF), []byte("%PDF-1.4-tr"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, nfcPDF), []byte("%PDF-1.4-nfc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	gotTR, ok := ResolveSafeFile(root, turkishPDF)
+	if !ok || gotTR != filepath.Join(root, turkishPDF) {
+		t.Fatalf("ResolveSafeFile Turkish spaces failed: got=%q ok=%v", gotTR, ok)
+	}
+
+	for _, variant := range []string{nfdPDF, "\u200e" + nfdPDF} {
+		gotNFD, ok := ResolveSafeFile(root, variant)
+		if !ok || gotNFD != filepath.Join(root, nfcPDF) {
+			t.Fatalf("ResolveSafeFile(%q) expected %q, got %q ok=%v", variant, filepath.Join(root, nfcPDF), gotNFD, ok)
+		}
+	}
+
+	for _, bad := range []string{"../secret.txt", `..\secret.txt`, ".\u200e./secret.txt", ""} {
+		if got, ok := ResolveSafeFile(root, bad); ok {
+			t.Fatalf("ResolveSafeFile(%q) should reject traversal, got %q", bad, got)
+		}
+	}
+
+	h := NewHandler(staticResolver{"chat1": root})
+	for _, reqName := range []string{turkishPDF, nfdPDF, "\u200e" + nfdPDF} {
+		req := httptest.NewRequest(http.MethodGet, "/chat1/"+url.PathEscape(reqName), nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/pdf" {
+			t.Fatalf("ServeHTTP(%q) failed: code=%d ct=%q", reqName, rec.Code, rec.Header().Get("Content-Type"))
+		}
 	}
 }

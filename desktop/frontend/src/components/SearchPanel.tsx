@@ -1,14 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { EyeOff, ImageOff } from "lucide-react";
+import { Ban, EyeOff, ImageOff } from "lucide-react";
 import { desktopClient } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
 import type { Locale, SearchHit } from "../types/models";
 import {
+  detectDeletedMessageKind,
   formatDateHeading,
   formatMediaFallbackLabel,
   formatNumber,
   formatTime,
-  isOmittedMediaBody,
+  parseOmittedMediaBody,
 } from "../utils/format";
 
 const PAGE_SIZE = 40;
@@ -125,8 +126,25 @@ export function SearchPanel({
 
       {items.map((hit) => {
         const rawText = hit.snippet || hit.message.body;
-        const isOmitted =
-          !hit.message.media_filename && isOmittedMediaBody(hit.message.body);
+        const deletedKind = !hit.message.media_filename
+          ? detectDeletedMessageKind(hit.message.body)
+          : null;
+        const omitted =
+          !hit.message.media_filename && !deletedKind
+            ? parseOmittedMediaBody(hit.message.body)
+            : null;
+        const snippetOmitted = omitted && hit.snippet ? parseOmittedMediaBody(hit.snippet) : null;
+        const omittedRemainderNode = omitted
+          ? snippetOmitted
+            ? snippetOmitted.remainder !== ""
+              ? renderSnippet(snippetOmitted.remainder)
+              : null
+            : hit.snippet && hit.snippet.includes("[")
+              ? renderSnippet(hit.snippet)
+              : omitted.remainder !== ""
+                ? omitted.remainder
+                : null
+          : null;
         const isViewOnce =
           rawText.trim() === "" && hit.message.is_empty_placeholder;
         return (
@@ -149,10 +167,22 @@ export function SearchPanel({
                   <EyeOff size={13} />
                   <span>{t.viewOnceMedia}</span>
                 </span>
-              ) : isOmitted ? (
-                <span className="media-omitted-badge">
-                  <ImageOff size={13} />
-                  <span>{t.mediaOmitted}</span>
+              ) : deletedKind ? (
+                <span className="deleted-msg-badge">
+                  <Ban size={13} />
+                  <span>
+                    {deletedKind === "self" ? t.deletedMessageSelf : t.deletedMessageOther}
+                  </span>
+                </span>
+              ) : omitted ? (
+                <span className="media-omitted-wrap">
+                  <span className="media-omitted-badge">
+                    <ImageOff size={13} />
+                    <span>{t.mediaOmitted}</span>
+                  </span>
+                  {omittedRemainderNode && (
+                    <span className="media-omitted-caption">{omittedRemainderNode}</span>
+                  )}
                 </span>
               ) : rawText.trim() === "" ? (
                 formatMediaFallbackLabel(hit.message, t)

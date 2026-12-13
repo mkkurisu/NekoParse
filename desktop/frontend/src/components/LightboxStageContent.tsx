@@ -105,19 +105,13 @@ export function LightboxStageContent({
     );
   }
 
-  const handleVideoError = (e: SyntheticEvent<HTMLVideoElement>) => {
-    const el = e.currentTarget;
-    if (unmountingRef.current || !el.getAttribute("src")) {
-      return;
-    }
-    const code = el.error?.code ?? 0;
-    const isCodec = code === 3 || code === 4;
+  const triggerCodecFallback = () => {
     if (fallbackPhase === "converting" || fallbackPhase === "ready") {
       setFallbackPhase("failed");
       onError("codec");
       return;
     }
-    if (isCodec && fallbackPhase === "none" && transcodeUrl) {
+    if (fallbackPhase === "none" && transcodeUrl) {
       void checkSystemFFmpeg().then((hasFFmpeg) => {
         if (unmountingRef.current) {
           return;
@@ -131,7 +125,36 @@ export function LightboxStageContent({
       });
       return;
     }
-    onError(isCodec ? "codec" : "missing");
+    onError("codec");
+  };
+
+  const handleVideoError = (e: SyntheticEvent<HTMLVideoElement>) => {
+    const el = e.currentTarget;
+    if (unmountingRef.current || !el.getAttribute("src")) {
+      return;
+    }
+    const code = el.error?.code ?? 0;
+    const isCodec = code === 3 || code === 4;
+    if (isCodec) {
+      triggerCodecFallback();
+      return;
+    }
+    onError("missing");
+  };
+
+  const handleVideoFrameReady = (e: SyntheticEvent<HTMLVideoElement>) => {
+    const el = e.currentTarget;
+    if (unmountingRef.current || !el.getAttribute("src")) {
+      return;
+    }
+    if (el.videoWidth === 0) {
+      el.pause();
+      triggerCodecFallback();
+      return;
+    }
+    if (fallbackPhase === "converting") {
+      setFallbackPhase("ready");
+    }
   };
 
   if (isVideo) {
@@ -148,13 +171,10 @@ export function LightboxStageContent({
           loop={isMp4Gif}
           muted={isMp4Gif}
           className="lightbox-media"
-          onCanPlay={() => {
-            if (fallbackPhase === "converting") {
-              setFallbackPhase("ready");
-            }
-          }}
-          onLoadedData={() => {
-            if (fallbackPhase === "converting") {
+          onLoadedMetadata={handleVideoFrameReady}
+          onLoadedData={handleVideoFrameReady}
+          onCanPlay={(e) => {
+            if (fallbackPhase === "converting" && e.currentTarget.videoWidth > 0) {
               setFallbackPhase("ready");
             }
           }}
