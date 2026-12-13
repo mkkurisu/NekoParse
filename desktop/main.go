@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
 )
 
 //go:embed all:frontend/dist
@@ -24,6 +25,10 @@ func main() {
 		BackgroundColour: &options.RGBA{R: 10, G: 10, B: 12, A: 255},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+		},
+		Windows: &windows.Options{
+			Theme:                windows.Dark,
+			WebviewGpuIsDisabled: false,
 		},
 		OnStartup:  app.startup,
 		OnShutdown: app.shutdown,

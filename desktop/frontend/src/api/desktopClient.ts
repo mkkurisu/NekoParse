@@ -31,7 +31,14 @@ interface WailsAppAPI {
   GetFirstSeqForDate(chatID: string, dateKey: string): Promise<number | null>;
   ToggleStar(chatID: string, messageID: number): Promise<boolean>;
   ListStarredMessages(chatID: string): Promise<MessageRecord[]>;
-  ListMediaGallery(chatID: string, category: string, limit: number, offset: number): Promise<GalleryPage>;
+  ListMediaGallery(
+    chatID: string,
+    category: string,
+    senderID: number,
+    limit: number,
+    offset: number
+  ): Promise<GalleryPage>;
+  OpenMediaExternal(chatID: string, filename: string): Promise<void>;
 }
 
 declare global {
@@ -101,7 +108,10 @@ export const desktopClient = {
   listMediaGallery: (
     chatId: string,
     category: GalleryCategory | "",
+    senderId: number,
     limit: number,
     offset: number
-  ) => app().ListMediaGallery(chatId, category, limit, offset),
+  ) => app().ListMediaGallery(chatId, category, senderId, limit, offset),
+  openMediaExternal: (chatId: string, filename: string) =>
+    app().OpenMediaExternal(chatId, filename),
 };

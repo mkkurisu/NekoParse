@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { FileText, Film, ImageOff, MessageSquare, Music } from "lucide-react";
-import { buildMediaUrl, desktopClient } from "../api/desktopClient";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { desktopClient } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
-import type { GalleryCategory, Locale, MessageRecord } from "../types/models";
-import { formatDateHeading, formatNumber } from "../utils/format";
+import type {
+  GalleryCategory,
+  Locale,
+  MessageRecord,
+  Participant,
+} from "../types/models";
+import { formatNumber } from "../utils/format";
+import type {
+  LightboxLoadMoreResult,
+  LightboxPagination,
+} from "../utils/mediaHelpers";
+import { GalleryListRow, GalleryVisualTile } from "./MediaGalleryItem";
 
 const CATEGORIES: readonly GalleryCategory[] = [
   "image",
@@ -18,15 +27,21 @@ const GALLERY_PAGE_SIZE = 48;
 
 interface MediaGalleryPanelProps {
   chatId: string;
+  participants: Participant[];
   mediaOrigin: string;
   locale: Locale;
   t: Translations;
-  onOpenLightbox: (item: MessageRecord, items: MessageRecord[]) => void;
+  onOpenLightbox: (
+    item: MessageRecord,
+    items: MessageRecord[],
+    pagination?: LightboxPagination
+  ) => void;
   onJumpToSeq: (seq: number) => void;
 }
 
 export function MediaGalleryPanel({
   chatId,
+  participants,
   mediaOrigin,
   locale,
   t,
@@ -34,38 +49,80 @@ export function MediaGalleryPanel({
   onJumpToSeq,
 }: MediaGalleryPanelProps) {
   const [category, setCategory] = useState<GalleryCategory>("image");
+  const [senderId, setSenderId] = useState<number>(0);
   const [items, setItems] = useState<MessageRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failedIds, setFailedIds] = useState<Record<number, true>>({});
   const reqIdRef = useRef(0);
+  const stateRef = useRef({ chatId, category, senderId, items, hasMore, loading });
+  stateRef.current = { chatId, category, senderId, items, hasMore, loading };
 
-  const loadPage = async (cat: GalleryCategory, offset: number, append: boolean) => {
-    const reqId = ++reqIdRef.current;
-    setLoading(true);
-    try {
-      const page = await desktopClient.listMediaGallery(chatId, cat, GALLERY_PAGE_SIZE, offset);
-      if (reqId !== reqIdRef.current) {
-        return;
+  const loadPage = useCallback(
+    async (
+      cat: GalleryCategory,
+      sid: number,
+      offset: number,
+      append: boolean
+    ): Promise<LightboxLoadMoreResult | null> => {
+      const reqId = ++reqIdRef.current;
+      setLoading(true);
+      try {
+        const page = await desktopClient.listMediaGallery(
+          chatId,
+          cat,
+          sid,
+          GALLERY_PAGE_SIZE,
+          offset
+        );
+        if (reqId !== reqIdRef.current) {
+          return null;
+        }
+        const nextItems = append
+          ? [...stateRef.current.items, ...page.items]
+          : page.items;
+        setItems(nextItems);
+        setTotal(page.total);
+        setHasMore(page.has_more);
+        return { items: nextItems, total: page.total, hasMore: page.has_more };
+      } finally {
+        if (reqId === reqIdRef.current) {
+          setLoading(false);
+        }
       }
-      setItems((prev) => (append ? [...prev, ...page.items] : page.items));
-      setTotal(page.total);
-      setHasMore(page.has_more);
-    } finally {
-      if (reqId === reqIdRef.current) {
-        setLoading(false);
-      }
-    }
-  };
+    },
+    [chatId]
+  );
+
+  useEffect(() => {
+    setSenderId(0);
+  }, [chatId]);
 
   useEffect(() => {
     setItems([]);
     setFailedIds({});
-    void loadPage(category, 0, false);
-  }, [chatId, category]);
+    void loadPage(category, senderId, 0, false);
+  }, [category, loadPage, senderId]);
 
-  const isVisualGrid = category === "image" || category === "gif" || category === "sticker";
+  const loadMoreForLightbox = useCallback(async () => {
+    const st = stateRef.current;
+    if (!st.hasMore || st.loading) {
+      return null;
+    }
+    return loadPage(st.category, st.senderId, st.items.length, true);
+  }, [loadPage]);
+
+  const openWithPagination = (msg: MessageRecord) => {
+    onOpenLightbox(msg, items, {
+      total,
+      hasMore,
+      onLoadMore: loadMoreForLightbox,
+    });
+  };
+
+  const isVisualGrid =
+    category === "image" || category === "gif" || category === "sticker";
 
   return (
     <>
@@ -82,6 +139,47 @@ export function MediaGalleryPanel({
         ))}
       </div>
 
+      {participants.length > 0 && (
+        <div className="gallery-sender-bar">
+          {participants.length <= 4 ? (
+            <div className="gallery-sender-pills">
+              <button
+                type="button"
+                className={`gallery-sender-pill ${senderId === 0 ? "active" : ""}`}
+                onClick={() => setSenderId(0)}
+              >
+                {t.allSenders}
+              </button>
+              {participants.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  title={p.name}
+                  className={`gallery-sender-pill ${senderId === p.id ? "active" : ""}`}
+                  onClick={() => setSenderId(p.id)}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <select
+              className="gallery-sender-select"
+              aria-label={t.filterBySender}
+              value={senderId}
+              onChange={(e) => setSenderId(Number(e.target.value))}
+            >
+              <option value={0}>{t.allSenders}</option>
+              {participants.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
       <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
         {formatMessage(t.galleryTotal, { count: formatNumber(total, locale) })}
       </div>
@@ -92,106 +190,43 @@ export function MediaGalleryPanel({
 
       {isVisualGrid ? (
         <div className="gallery-grid">
-          {items.map((msg) => {
-            const url = msg.media_filename
-              ? buildMediaUrl(chatId, msg.media_filename, mediaOrigin)
-              : "";
-            const broken = Boolean(failedIds[msg.id]) || !url;
-            return (
-              <div key={msg.id} className="gallery-thumb-wrap">
-                <button
-                  type="button"
-                  className="gallery-thumb"
-                  title={msg.media_filename ?? ""}
-                  onClick={() => onOpenLightbox(msg, items)}
-                >
-                  {broken ? (
-                    <div className="gallery-thumb-fallback">
-                      <ImageOff size={18} />
-                    </div>
-                  ) : (
-                    <img
-                      src={url}
-                      alt={msg.media_filename ?? ""}
-                      loading="lazy"
-                      onError={() =>
-                        setFailedIds((prev) => ({ ...prev, [msg.id]: true }))
-                      }
-                      style={
-                        category === "sticker"
-                          ? { objectFit: "contain", padding: 6 }
-                          : undefined
-                      }
-                    />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className="gallery-jump-btn"
-                  title={t.jumpToMessage}
-                  aria-label={t.jumpToMessage}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onJumpToSeq(msg.seq_id);
-                  }}
-                >
-                  <MessageSquare size={12} />
-                </button>
-              </div>
-            );
-          })}
+          {items.map((msg) => (
+            <GalleryVisualTile
+              key={msg.id}
+              msg={msg}
+              chatId={chatId}
+              category={category}
+              mediaOrigin={mediaOrigin}
+              broken={Boolean(failedIds[msg.id])}
+              t={t}
+              onImageError={(id) =>
+                setFailedIds((prev) => ({ ...prev, [id]: true }))
+              }
+              onOpen={openWithPagination}
+              onJump={onJumpToSeq}
+            />
+          ))}
         </div>
       ) : (
-        items.map((msg) =>
-          category === "video" ? (
-            <div key={msg.id} className="panel-card gallery-row-card">
-              <button
-                type="button"
-                className="gallery-row-main"
-                onClick={() => onOpenLightbox(msg, items)}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Film size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />
-                  <span className="gallery-row-title">{msg.media_filename}</span>
-                </div>
-                <div className="panel-card-meta">
-                  <span>{msg.sender_name ?? ""}</span>
-                  <span>{formatDateHeading(msg.date_key, locale)}</span>
-                </div>
-              </button>
-              <button
-                type="button"
-                className="icon-btn gallery-row-jump"
-                title={t.jumpToMessage}
-                aria-label={t.jumpToMessage}
-                onClick={() => onJumpToSeq(msg.seq_id)}
-              >
-                <MessageSquare size={14} />
-              </button>
-            </div>
-          ) : (
-            <button
-              key={msg.id}
-              type="button"
-              className="panel-card"
-              onClick={() => onJumpToSeq(msg.seq_id)}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {category === "audio" && (
-                  <Music size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />
-                )}
-                {category === "document" && (
-                  <FileText size={16} style={{ color: "var(--accent)", flexShrink: 0 }} />
-                )}
-                <span className="gallery-row-title">{msg.media_filename}</span>
-              </div>
-              <div className="panel-card-meta">
-                <span>{msg.sender_name ?? ""}</span>
-                <span>{formatDateHeading(msg.date_key, locale)}</span>
-              </div>
-            </button>
-          )
-        )
+        items.map((msg) => (
+          <GalleryListRow
+            key={msg.id}
+            msg={msg}
+            category={category}
+            locale={locale}
+            t={t}
+            onPrimaryAction={(item) => {
+              if (category === "document") {
+                if (item.media_filename) {
+                  void desktopClient.openMediaExternal(chatId, item.media_filename);
+                }
+                return;
+              }
+              openWithPagination(item);
+            }}
+            onJump={onJumpToSeq}
+          />
+        ))
       )}
 
       {hasMore && (
@@ -199,7 +234,7 @@ export function MediaGalleryPanel({
           type="button"
           className="btn"
           disabled={loading}
-          onClick={() => void loadPage(category, items.length, true)}
+          onClick={() => void loadPage(category, senderId, items.length, true)}
         >
           {loading ? t.loading : t.loadMore}
         </button>

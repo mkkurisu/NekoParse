@@ -98,17 +98,18 @@ export function SettingsModal({
                 />
               ))}
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
+            <div className="accent-custom-row">
               <input
                 type="color"
+                className="accent-color-picker"
                 aria-label={t.customAccentLabel}
                 value={validDraft ?? settings.accentColor}
                 onChange={(e) => setDraftHex(e.target.value)}
-                style={{ width: 34, height: 30, border: "none", background: "transparent" }}
               />
               <input
                 type="text"
-                className="text-input"
+                className="text-input accent-hex-input"
+                maxLength={7}
                 aria-label={t.customAccentLabel}
                 value={draftHex}
                 onChange={(e) => setDraftHex(e.target.value)}

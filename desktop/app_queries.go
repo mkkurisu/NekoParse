@@ -25,6 +25,7 @@ func (a *App) DeleteChat(chatID string) error {
 		return err
 	}
 	a.mediaServer.InvalidateChat(chatID)
+	a.clearChatGIFBackfill(chatID)
 	return nil
 }
 
@@ -109,8 +110,8 @@ func (a *App) ListStarredMessages(chatID string) ([]models.MessageRecord, error)
 	return database.ListStarredMessages(chatID, 500, 0)
 }
 
-// ListMediaGallery returns paginated media filtered by optional category.
-func (a *App) ListMediaGallery(chatID, category string, limit, offset int) (models.GalleryPage, error) {
+// ListMediaGallery returns paginated media filtered by optional category and senderID (0 = all).
+func (a *App) ListMediaGallery(chatID, category string, senderID int64, limit, offset int) (models.GalleryPage, error) {
 	database, err := a.requireDB()
 	if err != nil {
 		return models.GalleryPage{}, err
@@ -121,5 +122,8 @@ func (a *App) ListMediaGallery(chatID, category string, limit, offset int) (mode
 			catPtr = &mt
 		}
 	}
-	return database.ListMediaGallery(chatID, catPtr, limit, offset)
+	if catPtr == nil || *catPtr == models.MediaGif || *catPtr == models.MediaVideo {
+		a.ensureChatGIFBackfill(database, chatID)
+	}
+	return database.ListMediaGallery(chatID, catPtr, senderID, limit, offset)
 }

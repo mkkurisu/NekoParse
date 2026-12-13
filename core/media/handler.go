@@ -154,6 +154,14 @@ func isSafeSegment(seg string) bool {
 	return !strings.ContainsAny(seg, `/\:`)
 }
 
+// ResolveSafeFile validates filename and resolves it safely inside root.
+func ResolveSafeFile(root, filename string) (string, bool) {
+	if !isSafeSegment(filename) {
+		return "", false
+	}
+	return safeJoinFile(root, filename)
+}
+
 func safeJoinFile(root, filename string) (string, bool) {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {

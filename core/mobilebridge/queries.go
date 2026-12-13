@@ -3,6 +3,8 @@ package mobilebridge
 import (
 	"fmt"
 
+	"github.com/mkkurisu/NekoParse/core/db"
+	"github.com/mkkurisu/NekoParse/core/importer"
 	"github.com/mkkurisu/NekoParse/core/models"
 )
 
@@ -119,7 +121,7 @@ func (m *MobileCore) ListStarred(chatID string, limit, offset int) (string, erro
 }
 
 // ListMediaGallery returns JSON models.GalleryPage.
-func (m *MobileCore) ListMediaGallery(chatID, category string, limit, offset int) (string, error) {
+func (m *MobileCore) ListMediaGallery(chatID, category string, senderID int64, limit, offset int) (string, error) {
 	database, _, err := m.requireDB()
 	if err != nil {
 		return "", err
@@ -132,11 +134,31 @@ func (m *MobileCore) ListMediaGallery(chatID, category string, limit, offset int
 		}
 		catPtr = &cat
 	}
-	page, err := database.ListMediaGallery(chatID, catPtr, limit, offset)
+	if catPtr == nil || *catPtr == models.MediaGif || *catPtr == models.MediaVideo {
+		m.ensureGIFBackfill(database, chatID)
+	}
+	page, err := database.ListMediaGallery(chatID, catPtr, senderID, limit, offset)
 	if err != nil {
 		return "", err
 	}
 	return marshalJSON(page)
+}
+
+func (m *MobileCore) ensureGIFBackfill(database *db.Database, chatID string) {
+	m.mu.Lock()
+	if m.gifBackfilled == nil {
+		m.gifBackfilled = make(map[string]bool)
+	}
+	done := m.gifBackfilled[chatID]
+	m.mu.Unlock()
+	if done {
+		return
+	}
+	if _, err := importer.BackfillChatGIFs(database, chatID); err == nil {
+		m.mu.Lock()
+		m.gifBackfilled[chatID] = true
+		m.mu.Unlock()
+	}
 }
 
 // SetSelfParticipant updates self_participant_id (pass <= 0 to clear).
@@ -171,5 +193,8 @@ func (m *MobileCore) DeleteChat(chatID string) error {
 	if err != nil {
 		return err
 	}
+	m.mu.Lock()
+	delete(m.gifBackfilled, chatID)
+	m.mu.Unlock()
 	return database.DeleteChat(chatID, chatsDir)
 }

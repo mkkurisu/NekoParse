@@ -85,8 +85,8 @@ func (d *Database) ListStarredMessages(chatID string, limit, offset int) ([]mode
 	)
 }
 
-// ListMediaGallery returns paginated media filtered by optional GalleryCategory.
-func (d *Database) ListMediaGallery(chatID string, category *models.GalleryCategory, limit, offset int) (models.GalleryPage, error) {
+// ListMediaGallery returns paginated media filtered by optional GalleryCategory and senderID (0 = all).
+func (d *Database) ListMediaGallery(chatID string, category *models.GalleryCategory, senderID int64, limit, offset int) (models.GalleryPage, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -95,6 +95,18 @@ func (d *Database) ListMediaGallery(chatID string, category *models.GalleryCateg
 	}
 	offset = max(offset, 0)
 
+	wherePlain := "chat_id = ? AND media_filename IS NOT NULL"
+	argsPlain := []any{chatID}
+	whereJoined := "m.chat_id = ? AND m.media_filename IS NOT NULL"
+	argsJoined := []any{chatID}
+
+	if senderID > 0 {
+		wherePlain += " AND sender_id = ?"
+		argsPlain = append(argsPlain, senderID)
+		whereJoined += " AND m.sender_id = ?"
+		argsJoined = append(argsJoined, senderID)
+	}
+
 	var total int64
 	var items []models.MessageRecord
 	var err error
@@ -102,37 +114,43 @@ func (d *Database) ListMediaGallery(chatID string, category *models.GalleryCateg
 	switch {
 	case category != nil && *category == models.MediaSticker:
 		err = d.conn.QueryRow(
-			`SELECT COUNT(DISTINCT media_filename) FROM messages WHERE chat_id = ? AND media_filename IS NOT NULL AND media_type = 'sticker'`,
-			chatID,
+			`SELECT COUNT(DISTINCT media_filename) FROM messages WHERE `+wherePlain+` AND media_type = 'sticker'`,
+			argsPlain...,
 		).Scan(&total)
 		if err == nil {
+			subWhere := wherePlain + ` AND media_type = 'sticker'`
+			qArgs := append([]any{}, argsPlain...)
+			qArgs = append(qArgs, limit, offset)
 			items, err = d.queryMessages(msgSelectSQL+`
 				WHERE m.id IN (
 					SELECT MAX(id) FROM messages
-					WHERE chat_id = ? AND media_filename IS NOT NULL AND media_type = 'sticker'
+					WHERE `+subWhere+`
 					GROUP BY media_filename
-				) ORDER BY m.seq_id DESC LIMIT ? OFFSET ?`, chatID, limit, offset)
+				) ORDER BY m.seq_id DESC LIMIT ? OFFSET ?`, qArgs...)
 		}
 	case category != nil:
+		cArgs := append(append([]any{}, argsPlain...), string(*category))
 		err = d.conn.QueryRow(
-			`SELECT COUNT(*) FROM messages WHERE chat_id = ? AND media_filename IS NOT NULL AND media_type = ?`,
-			chatID, string(*category),
+			`SELECT COUNT(*) FROM messages WHERE `+wherePlain+` AND media_type = ?`,
+			cArgs...,
 		).Scan(&total)
 		if err == nil {
+			qArgs := append(append([]any{}, argsJoined...), string(*category), limit, offset)
 			items, err = d.queryMessages(
-				msgSelectSQL+` WHERE m.chat_id = ? AND m.media_filename IS NOT NULL AND m.media_type = ? ORDER BY m.seq_id DESC LIMIT ? OFFSET ?`,
-				chatID, string(*category), limit, offset,
+				msgSelectSQL+` WHERE `+whereJoined+` AND m.media_type = ? ORDER BY m.seq_id DESC LIMIT ? OFFSET ?`,
+				qArgs...,
 			)
 		}
 	default:
 		err = d.conn.QueryRow(
-			`SELECT COUNT(*) FROM messages WHERE chat_id = ? AND media_filename IS NOT NULL`,
-			chatID,
+			`SELECT COUNT(*) FROM messages WHERE `+wherePlain,
+			argsPlain...,
 		).Scan(&total)
 		if err == nil {
+			qArgs := append(append([]any{}, argsJoined...), limit, offset)
 			items, err = d.queryMessages(
-				msgSelectSQL+` WHERE m.chat_id = ? AND m.media_filename IS NOT NULL ORDER BY m.seq_id DESC LIMIT ? OFFSET ?`,
-				chatID, limit, offset,
+				msgSelectSQL+` WHERE `+whereJoined+` ORDER BY m.seq_id DESC LIMIT ? OFFSET ?`,
+				qArgs...,
 			)
 		}
 	}

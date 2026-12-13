@@ -23,6 +23,7 @@ var fileAttachedSuffixes = []string{
 
 var mediaPrefixes = []string{
 	"img-",
+	"gif-",
 	"vid-",
 	"ptt-",
 	"aud-",

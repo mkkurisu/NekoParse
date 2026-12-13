@@ -159,17 +159,18 @@ export function ChatFeed({
   return (
     <div className="chat-feed-wrap">
       <div className="chat-feed-scroll" ref={scrollRef}>
-        {hasMoreBefore && (
-          <button
-            type="button"
-            className="btn feed-chunk-btn"
-            disabled={loading}
-            onClick={() => onLoadOlder(getScrollMetrics)}
-          >
-            {loadingDirection === "older" && <span className="feed-spinner" />}
-            <span>{loadingDirection === "older" ? t.loading : t.loadOlder}</span>
-          </button>
-        )}
+        <div className="chat-feed-column">
+          {hasMoreBefore && (
+            <button
+              type="button"
+              className="btn feed-chunk-btn"
+              disabled={loading}
+              onClick={() => onLoadOlder(getScrollMetrics)}
+            >
+              {loadingDirection === "older" && <span className="feed-spinner" />}
+              <span>{loadingDirection === "older" ? t.loading : t.loadOlder}</span>
+            </button>
+          )}
 
         {messages.map((msg, idx) => {
           const prev = idx > 0 ? messages[idx - 1] : null;
@@ -198,17 +199,18 @@ export function ChatFeed({
           );
         })}
 
-        {hasMoreAfter && (
-          <button
-            type="button"
-            className="btn feed-chunk-btn"
-            disabled={loading}
-            onClick={onLoadNewer}
-          >
-            {loadingDirection === "newer" && <span className="feed-spinner" />}
-            <span>{loadingDirection === "newer" ? t.loading : t.loadNewer}</span>
-          </button>
-        )}
+          {hasMoreAfter && (
+            <button
+              type="button"
+              className="btn feed-chunk-btn"
+              disabled={loading}
+              onClick={onLoadNewer}
+            >
+              {loadingDirection === "newer" && <span className="feed-spinner" />}
+              <span>{loadingDirection === "newer" ? t.loading : t.loadNewer}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="floating-jumps">

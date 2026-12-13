@@ -91,13 +91,13 @@ func TestDBQueriesSearchGalleryAndSafeDelete(t *testing.T) {
 
 	// Sticker deduped across 2 messages -> total 1
 	stkCat := models.MediaSticker
-	stkPage, err := d.ListMediaGallery("chat-managed", &stkCat, 48, 0)
+	stkPage, err := d.ListMediaGallery("chat-managed", &stkCat, 0, 48, 0)
 	if err != nil || stkPage.Total != 1 {
 		t.Fatalf("sticker dedupe failed: total=%d err=%v", stkPage.Total, err)
 	}
 	for _, cat := range []models.GalleryCategory{models.MediaImage, models.MediaGif, models.MediaVideo, models.MediaAudio, models.MediaDocument} {
 		c := cat
-		gp, err := d.ListMediaGallery("chat-managed", &c, 48, 0)
+		gp, err := d.ListMediaGallery("chat-managed", &c, 0, 48, 0)
 		if err != nil || gp.Total != 1 {
 			t.Fatalf("gallery %s expected 1, got %d err=%v", cat, gp.Total, err)
 		}

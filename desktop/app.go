@@ -7,8 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 
 	"github.com/mkkurisu/NekoParse/core/db"
+	"github.com/mkkurisu/NekoParse/core/importer"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -20,16 +22,20 @@ type PlatformInfo struct {
 
 // App exposes NekoParse desktop services to the Wails frontend.
 type App struct {
-	ctx         context.Context
-	db          *db.Database
-	mediaServer *MediaServer
-	chatsDir    string
-	initErr     error
+	ctx           context.Context
+	db            *db.Database
+	mediaServer   *MediaServer
+	chatsDir      string
+	initErr       error
+	gifBackfillMu sync.Mutex
+	gifBackfilled map[string]bool
 }
 
 // NewApp constructs an unstarted App instance.
 func NewApp() *App {
-	return &App{}
+	return &App{
+		gifBackfilled: make(map[string]bool),
+	}
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -99,4 +105,27 @@ func (a *App) ExitApp() {
 	if a.ctx != nil {
 		wailsruntime.Quit(a.ctx)
 	}
+}
+
+func (a *App) ensureChatGIFBackfill(database *db.Database, chatID string) {
+	a.gifBackfillMu.Lock()
+	if a.gifBackfilled == nil {
+		a.gifBackfilled = make(map[string]bool)
+	}
+	done := a.gifBackfilled[chatID]
+	a.gifBackfillMu.Unlock()
+	if done {
+		return
+	}
+	if _, err := importer.BackfillChatGIFs(database, chatID); err == nil {
+		a.gifBackfillMu.Lock()
+		a.gifBackfilled[chatID] = true
+		a.gifBackfillMu.Unlock()
+	}
+}
+
+func (a *App) clearChatGIFBackfill(chatID string) {
+	a.gifBackfillMu.Lock()
+	delete(a.gifBackfilled, chatID)
+	a.gifBackfillMu.Unlock()
 }

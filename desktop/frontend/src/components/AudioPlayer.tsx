@@ -8,13 +8,14 @@ const SPEEDS = [1, 1.5, 2] as const;
 interface AudioPlayerProps {
   src: string;
   t: Translations;
+  autoPlay?: boolean;
 }
 
-export function AudioPlayer({ src, t }: AudioPlayerProps) {
+export function AudioPlayer({ src, t, autoPlay = false }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState<number | null>(null);
   const [speedIdx, setSpeedIdx] = useState(0);
 
   useEffect(() => {
@@ -26,6 +27,17 @@ export function AudioPlayer({ src, t }: AudioPlayerProps) {
   }, [speedIdx]);
 
   useEffect(() => {
+    setPlaying(false);
+    setCurrent(0);
+    setDuration(null);
+    const el = audioRef.current;
+    if (autoPlay && el) {
+      el.playbackRate = SPEEDS[speedIdx] ?? 1;
+      void el.play().catch(() => {});
+    }
+  }, [autoPlay, src, speedIdx]);
+
+  useEffect(() => {
     return () => {
       const el = audioRef.current;
       if (el) {
@@ -33,6 +45,13 @@ export function AudioPlayer({ src, t }: AudioPlayerProps) {
       }
     };
   }, []);
+
+  const syncDuration = (el: HTMLAudioElement) => {
+    const dur = el.duration;
+    if (Number.isFinite(dur) && dur > 0) {
+      setDuration(dur);
+    }
+  };
 
   const togglePlay = () => {
     const el = audioRef.current;
@@ -50,6 +69,8 @@ export function AudioPlayer({ src, t }: AudioPlayerProps) {
     setSpeedIdx((prev) => (prev + 1) % SPEEDS.length);
   };
 
+  const maxRange = duration ?? 1;
+
   return (
     <div className="audio-player">
       <audio
@@ -60,10 +81,8 @@ export function AudioPlayer({ src, t }: AudioPlayerProps) {
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
         onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => {
-          const dur = e.currentTarget.duration;
-          setDuration(Number.isFinite(dur) ? dur : 0);
-        }}
+        onLoadedMetadata={(e) => syncDuration(e.currentTarget)}
+        onDurationChange={(e) => syncDuration(e.currentTarget)}
       />
       <button
         type="button"
@@ -78,9 +97,10 @@ export function AudioPlayer({ src, t }: AudioPlayerProps) {
         type="range"
         className="audio-range"
         min={0}
-        max={duration || 1}
+        max={maxRange}
         step={0.1}
-        value={Math.min(current, duration || 1)}
+        disabled={duration === null}
+        value={Math.min(current, maxRange)}
         onChange={(e) => {
           const val = Number(e.target.value);
           setCurrent(val);
@@ -90,7 +110,9 @@ export function AudioPlayer({ src, t }: AudioPlayerProps) {
         }}
       />
       <span className="audio-time">
-        {formatDuration(current)}/{formatDuration(duration)}
+        {duration === null
+          ? "--:--"
+          : `${formatDuration(current)}/${formatDuration(duration)}`}
       </span>
       <button
         type="button"

@@ -23,11 +23,14 @@ type MobileCore struct {
 	mu              sync.Mutex
 	database        *db.Database
 	managedChatsDir string
+	gifBackfilled   map[string]bool
 }
 
 // NewMobileCore constructs an uninitialized MobileCore instance.
 func NewMobileCore() *MobileCore {
-	return &MobileCore{}
+	return &MobileCore{
+		gifBackfilled: make(map[string]bool),
+	}
 }
 
 // Init opens the SQLite database and configures the managed chat media root directory.
@@ -50,6 +53,7 @@ func (m *MobileCore) Init(dbPath, managedChatsDir string) error {
 	}
 	m.database = database
 	m.managedChatsDir = managedChatsDir
+	m.gifBackfilled = make(map[string]bool)
 	return nil
 }
 

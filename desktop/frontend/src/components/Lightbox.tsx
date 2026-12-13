@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, MessageSquare, RotateCcw, X } from "lucide-react";
-import { buildMediaUrl } from "../api/desktopClient";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { buildMediaUrl, desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
-import type { MessageRecord } from "../types/models";
+import type { Locale, MessageRecord } from "../types/models";
+import type { LightboxLoadMoreResult } from "../utils/mediaHelpers";
+import { isVideoFilename } from "../utils/mediaHelpers";
+import { LightboxStageContent, type MediaErrorKind } from "./LightboxStageContent";
+import { LightboxToolbar } from "./LightboxToolbar";
 
 interface LightboxProps {
   items: MessageRecord[];
   index: number;
+  total?: number;
+  hasMore?: boolean;
   mediaOrigin: string;
+  locale: Locale;
   t: Translations;
   onIndexChange: (next: number) => void;
+  onLoadMore?: () => Promise<LightboxLoadMoreResult | null>;
   onJumpToSeq?: (seq: number) => void;
   onClose: () => void;
 }
@@ -17,25 +25,34 @@ interface LightboxProps {
 export function Lightbox({
   items,
   index,
+  total,
+  hasMore = false,
   mediaOrigin,
+  locale,
   t,
   onIndexChange,
+  onLoadMore,
   onJumpToSeq,
   onClose,
 }: LightboxProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [mediaError, setMediaError] = useState(false);
+  const [mediaError, setMediaError] = useState<MediaErrorKind>(null);
   const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const releasingRef = useRef(false);
+  const loadingMoreRef = useRef(false);
 
   const current = items[index];
+  const displayTotal = Math.max(total ?? items.length, items.length);
 
   const releaseVideo = useCallback(() => {
     const v = videoRef.current;
     if (!v) {
       return;
     }
+    releasingRef.current = true;
+    v.onerror = null;
     v.pause();
     v.removeAttribute("src");
     v.load();
@@ -47,88 +64,112 @@ export function Lightbox({
   }, []);
 
   useEffect(() => {
+    releasingRef.current = false;
     resetZoom();
-    setMediaError(false);
+    setMediaError(null);
     return () => {
       releaseVideo();
     };
   }, [index, releaseVideo, resetZoom]);
+
+  const requestMore = useCallback(async () => {
+    if (!hasMore || !onLoadMore || loadingMoreRef.current) {
+      return null;
+    }
+    loadingMoreRef.current = true;
+    try {
+      return await onLoadMore();
+    } finally {
+      loadingMoreRef.current = false;
+    }
+  }, [hasMore, onLoadMore]);
+
+  useEffect(() => {
+    if (hasMore && onLoadMore && index >= items.length - 5) {
+      void requestMore();
+    }
+  }, [hasMore, index, items.length, onLoadMore, requestMore]);
 
   const handleClose = useCallback(() => {
     releaseVideo();
     onClose();
   }, [onClose, releaseVideo]);
 
+  const goPrev = useCallback(() => {
+    if (index <= 0) {
+      return;
+    }
+    releaseVideo();
+    onIndexChange(index - 1);
+  }, [index, onIndexChange, releaseVideo]);
+
+  const goNext = useCallback(async () => {
+    if (index < items.length - 1) {
+      releaseVideo();
+      onIndexChange(index + 1);
+      return;
+    }
+    if (hasMore && onLoadMore) {
+      const res = await requestMore();
+      if (res && res.items.length > index + 1) {
+        releaseVideo();
+        onIndexChange(index + 1);
+      }
+    }
+  }, [hasMore, index, items.length, onIndexChange, onLoadMore, releaseVideo, requestMore]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         handleClose();
-      } else if (e.key === "ArrowLeft" && index > 0) {
-        releaseVideo();
-        onIndexChange(index - 1);
-      } else if (e.key === "ArrowRight" && index < items.length - 1) {
-        releaseVideo();
-        onIndexChange(index + 1);
+      } else if (e.key === "ArrowLeft") {
+        goPrev();
+      } else if (e.key === "ArrowRight") {
+        void goNext();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleClose, index, items.length, onIndexChange, releaseVideo]);
+  }, [goNext, goPrev, handleClose]);
 
   if (!current || !current.media_filename) {
     return null;
   }
 
-  const url = buildMediaUrl(current.chat_id, current.media_filename, mediaOrigin);
-  const isVideo = current.media_type === "video";
+  const filename = current.media_filename;
+  const url = buildMediaUrl(current.chat_id, filename, mediaOrigin);
+  const isZoomableImage =
+    current.media_type !== "audio" &&
+    current.media_type !== "video" &&
+    !(current.media_type === "gif" && isVideoFilename(filename));
+
+  const openExternal = () => {
+    void desktopClient.openMediaExternal(current.chat_id, filename);
+  };
 
   return (
     <div className="lightbox-backdrop" onClick={handleClose}>
-      <div className="lightbox-toolbar" onClick={(e) => e.stopPropagation()}>
-        <span style={{ fontSize: 13, fontWeight: 500 }}>
-          {current.media_filename} ({index + 1}/{items.length})
-        </span>
-        <div style={{ display: "flex", gap: 6 }}>
-          {onJumpToSeq && (
-            <button
-              type="button"
-              className="icon-btn"
-              title={t.jumpToMessage}
-              aria-label={t.jumpToMessage}
-              onClick={() => {
+      <LightboxToolbar
+        filename={filename}
+        index={index}
+        total={displayTotal}
+        isZoomableImage={isZoomableImage}
+        zoom={zoom}
+        locale={locale}
+        t={t}
+        onJump={
+          onJumpToSeq
+            ? () => {
                 const seq = current.seq_id;
                 handleClose();
                 onJumpToSeq(seq);
-              }}
-              style={{ color: "#ffffff" }}
-            >
-              <MessageSquare size={17} />
-            </button>
-          )}
-          {!isVideo && zoom > 1 && (
-            <button
-              type="button"
-              className="icon-btn"
-              title={t.lightboxZoomReset}
-              aria-label={t.lightboxZoomReset}
-              onClick={resetZoom}
-              style={{ color: "#ffffff" }}
-            >
-              <RotateCcw size={17} />
-            </button>
-          )}
-          <button
-            type="button"
-            className="icon-btn"
-            title={t.lightboxClose}
-            aria-label={t.lightboxClose}
-            onClick={handleClose}
-            style={{ color: "#ffffff" }}
-          >
-            <X size={19} />
-          </button>
-        </div>
-      </div>
+              }
+            : undefined
+        }
+        onOpenExternal={openExternal}
+        onResetZoom={resetZoom}
+        onClose={handleClose}
+      />
 
       <div
         className="lightbox-stage"
@@ -138,7 +179,7 @@ export function Lightbox({
           }
         }}
         onWheel={(e) => {
-          if (isVideo || mediaError) {
+          if (!isZoomableImage || mediaError) {
             return;
           }
           e.preventDefault();
@@ -169,60 +210,36 @@ export function Lightbox({
             aria-label={t.lightboxPrev}
             onClick={(e) => {
               e.stopPropagation();
-              releaseVideo();
-              onIndexChange(index - 1);
+              goPrev();
             }}
           >
             <ChevronLeft size={22} />
           </button>
         )}
 
-        {mediaError ? (
-          <div className="lightbox-error" onClick={(e) => e.stopPropagation()}>
-            <span>{t.mediaUnavailable}</span>
-            <span style={{ fontSize: 12, opacity: 0.75 }}>{current.media_filename}</span>
-          </div>
-        ) : isVideo ? (
-          <video
-            key={url}
-            ref={videoRef}
-            src={url}
-            controls
-            autoPlay
-            className="lightbox-media"
-            onClick={(e) => e.stopPropagation()}
-            onError={() => setMediaError(true)}
-          />
-        ) : (
-          <img
-            src={url}
-            alt={current.media_filename}
-            className="lightbox-media"
-            draggable={false}
-            style={{
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              cursor: zoom > 1 ? "grab" : "zoom-in",
-            }}
-            onClick={(e) => e.stopPropagation()}
-            onError={() => setMediaError(true)}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
-              if (zoom > 1) {
-                resetZoom();
-              } else {
-                setZoom(2.5);
-              }
-            }}
-            onPointerDown={(e) => {
-              if (zoom <= 1) {
-                return;
-              }
-              dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
-            }}
-          />
-        )}
+        <LightboxStageContent
+          current={current}
+          url={url}
+          zoom={zoom}
+          pan={pan}
+          mediaError={mediaError}
+          locale={locale}
+          t={t}
+          videoRef={videoRef}
+          releasingRef={releasingRef}
+          dragRef={dragRef}
+          onError={(kind) => setMediaError(kind)}
+          onOpenExternal={openExternal}
+          onToggleDoubleClickZoom={() => {
+            if (zoom > 1) {
+              resetZoom();
+            } else {
+              setZoom(2.5);
+            }
+          }}
+        />
 
-        {index < items.length - 1 && (
+        {(index < items.length - 1 || (hasMore && Boolean(onLoadMore))) && (
           <button
             type="button"
             className="lightbox-nav next"
@@ -230,8 +247,7 @@ export function Lightbox({
             aria-label={t.lightboxNext}
             onClick={(e) => {
               e.stopPropagation();
-              releaseVideo();
-              onIndexChange(index + 1);
+              void goNext();
             }}
           >
             <ChevronRight size={22} />

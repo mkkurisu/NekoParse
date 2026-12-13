@@ -51,7 +51,7 @@ func DetectMediaType(filename string) (MediaType, bool) {
 	if strings.HasPrefix(base, "stk-") || ext == "webp" {
 		return MediaSticker, true
 	}
-	if ext == "gif" {
+	if strings.HasPrefix(base, "gif-") || ext == "gif" {
 		return MediaGif, true
 	}
 	if strings.HasPrefix(base, "ptt-") ||

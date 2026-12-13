@@ -35,6 +35,8 @@ export interface Translations {
   noDates: string;
   prevMonth: string;
   nextMonth: string;
+  selectMonthYear: string;
+  datePickerDays: string;
   weekdaysShort: readonly [string, string, string, string, string, string, string];
   galleryTabs: {
     image: string;
@@ -44,6 +46,8 @@ export interface Translations {
     sticker: string;
     document: string;
   };
+  allSenders: string;
+  filterBySender: string;
   galleryEmpty: string;
   galleryTotal: string;
   viewOnceMedia: string;
@@ -52,9 +56,13 @@ export interface Translations {
   starMessage: string;
   unstarMessage: string;
   openMedia: string;
+  openInSystemPlayer: string;
   jumpToMessage: string;
   mediaUnavailable: string;
+  videoCodecFallback: string;
+  mediaFileMissingDetail: string;
   videoPreviewLabel: string;
+  gifPreviewLabel: string;
   audioPlay: string;
   audioPause: string;
   audioSpeed: string;

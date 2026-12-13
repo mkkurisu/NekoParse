@@ -1,0 +1,119 @@
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 6, 10, 0.92);
+  display: flex;
+  flex-direction: column;
+  z-index: 60;
+}
+
+html[data-low-end="true"] .lightbox-backdrop {
+  background: #05070b;
+}
+
+.lightbox-toolbar {
+  height: 48px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #f8fafc;
+}
+
+.lightbox-title {
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lightbox-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+  padding: 12px 64px;
+}
+
+.lightbox-media {
+  max-width: 90vw;
+  max-height: 82vh;
+  object-fit: contain;
+}
+
+.lightbox-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 420px;
+  gap: 10px;
+  padding: 22px 26px;
+  border-radius: var(--radius-md);
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  background: rgba(18, 22, 32, 0.92);
+  color: #f8fafc;
+  font-size: 14px;
+}
+
+.lightbox-error-detail {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.lightbox-audio-card {
+  width: min(440px, 100%);
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--bg-solid-modal);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+
+.lightbox-audio-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lightbox-audio-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightbox-nav.prev {
+  left: 16px;
+}
+
+.lightbox-nav.next {
+  right: 16px;
+}

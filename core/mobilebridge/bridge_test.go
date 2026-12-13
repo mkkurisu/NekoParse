@@ -131,13 +131,24 @@ func TestMobileCoreJSONRoundTrip(t *testing.T) {
 	if seqJSON, err := mc.GetFirstSeqForDate(sum.Chat.ID, "2026-06-15"); err != nil || seqJSON != `{"seq_id":1}` {
 		t.Fatalf("GetFirstSeqForDate: %q %v", seqJSON, err)
 	}
-	galJSON, err := mc.ListMediaGallery(sum.Chat.ID, "image", 10, 0)
+	galJSON, err := mc.ListMediaGallery(sum.Chat.ID, "image", 0, 10, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var gal models.GalleryPage
 	if err := json.Unmarshal([]byte(galJSON), &gal); err != nil || gal.Total != 1 {
 		t.Fatalf("ListMediaGallery: %v", err)
+	}
+	galSenderJSON, err := mc.ListMediaGallery(sum.Chat.ID, "image", parts[0].ID, 10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var galSender models.GalleryPage
+	if err := json.Unmarshal([]byte(galSenderJSON), &galSender); err != nil {
+		t.Fatal(err)
+	}
+	if galSender.Total > 1 {
+		t.Fatalf("unexpected sender gallery count: %d", galSender.Total)
 	}
 
 	if err := mc.DeleteChat(sum.Chat.ID); err != nil {

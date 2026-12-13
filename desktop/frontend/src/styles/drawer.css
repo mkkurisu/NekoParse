@@ -10,7 +10,7 @@
 }
 
 html[data-low-end="true"] .right-drawer {
-  background: var(--bg-sidebar-solid);
+  background: var(--bg-solid-panel);
 }
 
 .drawer-header {
@@ -67,7 +67,7 @@ html[data-low-end="true"] .right-drawer {
 }
 
 html[data-low-end="true"] .panel-card {
-  background: var(--bg-surface-solid);
+  background: var(--bg-solid-elevated);
 }
 
 .panel-card:hover {
@@ -87,6 +87,82 @@ html[data-low-end="true"] .panel-card {
   align-items: center;
   justify-content: space-between;
   font-weight: 600;
+}
+
+.cal-month-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cal-month-trigger:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-subtle);
+}
+
+.cal-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cal-year-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cal-year-pill {
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cal-year-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.cal-month-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.cal-month-btn {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-month-btn.active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.16);
+}
+
+.cal-month-btn:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.cal-month-meta {
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 
 .calendar-grid {
@@ -124,123 +200,4 @@ html[data-low-end="true"] .panel-card {
 .cal-day.available:hover {
   background: var(--accent);
   color: #ffffff;
-}
-
-.gallery-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.gallery-tab {
-  padding: 6px 4px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
-  font-size: 11.5px;
-  text-align: center;
-}
-
-.gallery-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.gallery-thumb-wrap {
-  position: relative;
-  aspect-ratio: 1;
-}
-
-.gallery-thumb {
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
-  overflow: hidden;
-  padding: 0;
-  display: block;
-}
-
-.gallery-thumb:hover {
-  border-color: var(--accent);
-}
-
-.gallery-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.gallery-thumb-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-}
-
-.gallery-jump-btn {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: rgba(10, 12, 18, 0.78);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.86;
-}
-
-.gallery-jump-btn:hover {
-  opacity: 1;
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.gallery-row-card {
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-}
-
-.gallery-row-main {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  padding: 2px;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.gallery-row-title {
-  font-size: 12.5px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gallery-row-jump {
-  width: 28px;
-  height: 28px;
 }

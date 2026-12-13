@@ -11,6 +11,7 @@ import {
 
 interface StarredPanelProps {
   chatId: string;
+  starVersion: number;
   locale: Locale;
   t: Translations;
   onJumpToSeq: (seq: number) => void;
@@ -19,6 +20,7 @@ interface StarredPanelProps {
 
 export function StarredPanel({
   chatId,
+  starVersion,
   locale,
   t,
   onJumpToSeq,
@@ -28,8 +30,12 @@ export function StarredPanel({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let cancelled = false;
+    setItems([]);
     setLoading(true);
+  }, [chatId]);
+
+  useEffect(() => {
+    let cancelled = false;
     void desktopClient
       .listStarredMessages(chatId)
       .then((res) => {
@@ -45,7 +51,7 @@ export function StarredPanel({
     return () => {
       cancelled = true;
     };
-  }, [chatId]);
+  }, [chatId, starVersion]);
 
   if (loading) {
     return <div style={{ color: "var(--text-muted)" }}>{t.loading}</div>;

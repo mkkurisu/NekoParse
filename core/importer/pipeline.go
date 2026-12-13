@@ -47,11 +47,21 @@ func runParseAndInsert(
 	var parseDur time.Duration
 	var count int64
 	cr := &countingReader{r: f}
+	mediaTypeCache := make(map[string]models.MediaType)
 
 	parseStart := time.Now()
 	stats, parseErr := parser.ParseReader(cr, availableFiles, func(msg models.ParsedMessage) error {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
+		}
+		if msg.HasMedia && msg.MediaFilename != "" {
+			if cached, ok := mediaTypeCache[msg.MediaFilename]; ok {
+				msg.MediaType = cached
+			} else {
+				refined := ClassifyMediaFile(mediaRootPath, msg.MediaFilename, msg.MediaType)
+				mediaTypeCache[msg.MediaFilename] = refined
+				msg.MediaType = refined
+			}
 		}
 		count++
 		if count%1000 == 0 {

@@ -190,3 +190,8 @@
   display: flex;
   position: relative;
 }
+
+html[data-low-end="true"] .sidebar,
+html[data-low-end="true"] .chat-header {
+  background: var(--bg-solid-panel);
+}

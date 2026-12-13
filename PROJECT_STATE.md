@@ -32,6 +32,7 @@
 
 - **Phase 1 (Complete):** Clean-slate repository bootstrap, `core/` retargeting, dual-icon pipeline, Wails v2 desktop app, CI & packaging workflows.
 - **Phase 1.5 (Complete):** Desktop frontend stability & UX bugfix pass — eliminated `lastReadSeq` reload/scroll-teleport loop and black flashes, added gallery lightbox & message-jump controls, fixed `.opus` audio player layout, rendered FTS5 `[term]` snippets as `<mark>` highlights, enforced solid opaque low-end surfaces + `color-scheme`, fixed floating jump button bubble clearance + segmented page-size selector, constrained broken media frames, and guarded non-editable right-click menus.
+- **Phase 1.6 (Complete):** Desktop & Core polish — centered Telegram-style `860px` chat column, OS external player (`OpenMediaExternal`) + codec fallback + clickable documents + Windows GPU/dark options, Lightbox audio playback & `--:--` unknown duration metadata, sender-filtered Media Gallery (`senderID`), seeking pure-Go MP4 header inspector (`core/importer/mp4meta.go`) + automatic existing-DB GIF backfill (`core/db/backfill.go`, `core/importer/backfill.go`), inline Month/Year picker in Date Jump, 100% opaque theme-matched low-end surfaces + compact hex accent input, live `StarredPanel` sync (`starVersion`), and Lightbox auto-pagination.
 - **Phase 2 (Next — Do Not Start Yet):** Native Android app (`android/`) in Kotlin + Jetpack Compose + `gomobile` `.aar` + Media3 + Coil (`io.github.mkkurisu.nekoparse`).
 
 ## Local Verification Commands

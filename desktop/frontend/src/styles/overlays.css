@@ -11,7 +11,7 @@
 }
 
 html[data-low-end="true"] .modal-backdrop {
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(0, 0, 0, 0.78);
 }
 
 .modal-dialog {
@@ -27,7 +27,7 @@ html[data-low-end="true"] .modal-backdrop {
 }
 
 html[data-low-end="true"] .modal-dialog {
-  background: var(--bg-modal-solid);
+  background: var(--bg-solid-modal);
 }
 
 .modal-header {
@@ -100,75 +100,29 @@ html[data-low-end="true"] .modal-dialog {
   box-shadow: 0 0 0 2px var(--accent);
 }
 
-.lightbox-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(4, 6, 10, 0.92);
-  display: flex;
-  flex-direction: column;
-  z-index: 60;
-}
-
-.lightbox-toolbar {
-  height: 48px;
-  padding: 0 14px;
+.accent-custom-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  color: #f8fafc;
+  gap: 8px;
+  margin-top: 4px;
 }
 
-.lightbox-stage {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  position: relative;
-  user-select: none;
+.accent-color-picker {
+  width: 34px;
+  height: 32px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
-.lightbox-media {
-  max-width: 90vw;
-  max-height: 82vh;
-  object-fit: contain;
-}
-
-.lightbox-error {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 20px 26px;
-  border-radius: var(--radius-md);
-  border: 1px dashed rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f8fafc;
-  font-size: 14px;
-}
-
-.lightbox-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(0, 0, 0, 0.55);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.lightbox-nav.prev {
-  left: 16px;
-}
-
-.lightbox-nav.next {
-  right: 16px;
+.accent-hex-input {
+  width: 108px;
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
 }
 
 .import-banner {
@@ -188,7 +142,7 @@ html[data-low-end="true"] .modal-dialog {
 }
 
 html[data-low-end="true"] .import-banner {
-  background: var(--bg-modal-solid);
+  background: var(--bg-solid-modal);
 }
 
 .progress-track {

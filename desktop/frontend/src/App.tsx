@@ -14,9 +14,10 @@ import { Sidebar } from "./components/Sidebar";
 import { StarredPanel } from "./components/StarredPanel";
 import { useChatFeed } from "./hooks/useChatFeed";
 import { useLastRead } from "./hooks/useLastRead";
+import { useLightboxState } from "./hooks/useLightboxState";
 import { useWorkspaceState } from "./hooks/useWorkspaceState";
 import { getTranslations } from "./i18n";
-import type { AppSettings, DrawerTab, MessageRecord } from "./types/models";
+import type { AppSettings, DrawerTab } from "./types/models";
 import { installContextMenuGuard } from "./utils/contextMenu";
 import { applyThemeToDOM, loadSettings, saveSettings } from "./utils/settings";
 
@@ -25,10 +26,8 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeDrawer, setActiveDrawer] = useState<DrawerTab>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [lightboxState, setLightboxState] = useState<{
-    items: MessageRecord[];
-    index: number;
-  } | null>(null);
+  const [starVersion, setStarVersion] = useState(0);
+  const lb = useLightboxState();
 
   const t = getTranslations(settings.locale);
 
@@ -54,8 +53,8 @@ export function App() {
 
   useEffect(() => {
     setActiveDrawer(null);
-    setLightboxState(null);
-  }, [ws.activeChatId]);
+    lb.closeLightbox();
+  }, [lb.closeLightbox, ws.activeChatId]);
 
   const feed = useChatFeed({
     chatId: activeChatId,
@@ -95,21 +94,13 @@ export function App() {
     void feed.jumpToLatest();
   }, [cancelLastRead, feed]);
 
-  const openLightbox = (target: MessageRecord, pool?: MessageRecord[]) => {
-    const rawPool =
-      pool ??
-      feed.messages.filter(
-        (m) =>
-          m.media_filename &&
-          (m.media_type === "image" ||
-            m.media_type === "gif" ||
-            m.media_type === "sticker" ||
-            m.media_type === "video")
-      );
-    const list = rawPool.filter((m) => Boolean(m.media_filename));
-    const found = list.findIndex((m) => m.id === target.id);
-    setLightboxState(found >= 0 ? { items: list, index: found } : { items: [target], index: 0 });
-  };
+  const handleToggleStar = useCallback(
+    async (messageId: number) => {
+      await feed.toggleStar(messageId);
+      setStarVersion((v) => v + 1);
+    },
+    [feed]
+  );
 
   return (
     <div className="app-shell">
@@ -158,8 +149,8 @@ export function App() {
               onLoadNewer={() => void feed.loadNewer()}
               onJumpToOldest={handleJumpToOldest}
               onJumpToLatest={handleJumpToLatest}
-              onToggleStar={(id) => void feed.toggleStar(id)}
-              onOpenLightbox={(m) => openLightbox(m)}
+              onToggleStar={(id) => void handleToggleStar(id)}
+              onOpenLightbox={(m) => lb.openLightbox(m, undefined, feed.messages)}
               onVisibleSeq={scheduleLastRead}
             />
           ) : (
@@ -181,19 +172,21 @@ export function App() {
             {activeChat && activeDrawer === "starred" && (
               <StarredPanel
                 chatId={activeChat.id}
+                starVersion={starVersion}
                 locale={settings.locale}
                 t={t}
                 onJumpToSeq={handleJumpToSeq}
-                onUnstar={(id) => void feed.toggleStar(id)}
+                onUnstar={(id) => void handleToggleStar(id)}
               />
             )}
             {activeChat && activeDrawer === "gallery" && (
               <MediaGalleryPanel
                 chatId={activeChat.id}
+                participants={ws.participants}
                 mediaOrigin={ws.mediaOrigin}
                 locale={settings.locale}
                 t={t}
-                onOpenLightbox={(m, list) => openLightbox(m, list)}
+                onOpenLightbox={(m, list, pg) => lb.openLightbox(m, list, undefined, pg)}
                 onJumpToSeq={handleJumpToSeq}
               />
             )}
@@ -209,17 +202,19 @@ export function App() {
         onClose={() => setSettingsOpen(false)}
       />
 
-      {lightboxState && (
+      {lb.lightboxState && (
         <Lightbox
-          items={lightboxState.items}
-          index={lightboxState.index}
+          items={lb.lightboxState.items}
+          index={lb.lightboxState.index}
+          total={lb.lightboxState.total}
+          hasMore={lb.lightboxState.hasMore}
           mediaOrigin={ws.mediaOrigin}
+          locale={settings.locale}
           t={t}
-          onIndexChange={(idx) =>
-            setLightboxState((prev) => (prev ? { ...prev, index: idx } : null))
-          }
+          onIndexChange={lb.setIndex}
+          onLoadMore={lb.lightboxState.onLoadMore ? lb.handleLoadMore : undefined}
           onJumpToSeq={handleJumpToSeq}
-          onClose={() => setLightboxState(null)}
+          onClose={lb.closeLightbox}
         />
       )}
 

@@ -1,0 +1,142 @@
+import type { MutableRefObject, SyntheticEvent } from "react";
+import { ExternalLink, Music } from "lucide-react";
+import type { Translations } from "../i18n";
+import type { Locale, MessageRecord } from "../types/models";
+import { formatDateHeading } from "../utils/format";
+import { isVideoFilename } from "../utils/mediaHelpers";
+import { AudioPlayer } from "./AudioPlayer";
+
+export type MediaErrorKind = "codec" | "missing" | null;
+
+interface LightboxStageContentProps {
+  current: MessageRecord;
+  url: string;
+  zoom: number;
+  pan: { x: number; y: number };
+  mediaError: MediaErrorKind;
+  locale: Locale;
+  t: Translations;
+  videoRef: MutableRefObject<HTMLVideoElement | null>;
+  releasingRef: MutableRefObject<boolean>;
+  dragRef: MutableRefObject<{ x: number; y: number; px: number; py: number } | null>;
+  onError: (kind: Exclude<MediaErrorKind, null>) => void;
+  onOpenExternal: () => void;
+  onToggleDoubleClickZoom: () => void;
+}
+
+export function LightboxStageContent({
+  current,
+  url,
+  zoom,
+  pan,
+  mediaError,
+  locale,
+  t,
+  videoRef,
+  releasingRef,
+  dragRef,
+  onError,
+  onOpenExternal,
+  onToggleDoubleClickZoom,
+}: LightboxStageContentProps) {
+  const filename = current.media_filename ?? "";
+  const isAudio = current.media_type === "audio";
+  const isMp4Gif = current.media_type === "gif" && isVideoFilename(filename);
+  const isVideo = current.media_type === "video" || isMp4Gif;
+
+  if (mediaError) {
+    return (
+      <div className="lightbox-error" onClick={(e) => e.stopPropagation()}>
+        <span style={{ fontWeight: 600 }}>{t.mediaUnavailable}</span>
+        <span className="lightbox-error-detail">
+          {mediaError === "codec" ? t.videoCodecFallback : t.mediaFileMissingDetail}
+        </span>
+        <span style={{ fontSize: 12, opacity: 0.75, wordBreak: "break-all" }}>
+          {filename}
+        </span>
+        <button type="button" className="btn btn-accent" onClick={onOpenExternal}>
+          <ExternalLink size={15} />
+          <span>{t.openInSystemPlayer}</span>
+        </button>
+      </div>
+    );
+  }
+
+  if (isAudio) {
+    return (
+      <div className="lightbox-audio-card" onClick={(e) => e.stopPropagation()}>
+        <div className="lightbox-audio-header">
+          <Music size={20} style={{ color: "var(--accent)", flexShrink: 0 }} />
+          <span
+            style={{
+              fontWeight: 600,
+              fontSize: 13.5,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {filename}
+          </span>
+        </div>
+        <div className="lightbox-audio-meta">
+          <span>{current.sender_name ?? ""}</span>
+          <span>{formatDateHeading(current.date_key, locale)}</span>
+        </div>
+        <AudioPlayer key={url} src={url} t={t} autoPlay />
+      </div>
+    );
+  }
+
+  const handleVideoError = (e: SyntheticEvent<HTMLVideoElement>) => {
+    const el = e.currentTarget;
+    if (releasingRef.current || !el.getAttribute("src")) {
+      return;
+    }
+    const code = el.error?.code ?? 0;
+    onError(code === 3 || code === 4 ? "codec" : "missing");
+  };
+
+  if (isVideo) {
+    return (
+      <video
+        key={url}
+        ref={videoRef}
+        src={url}
+        controls
+        autoPlay
+        playsInline
+        loop={isMp4Gif}
+        muted={isMp4Gif}
+        className="lightbox-media"
+        onClick={(e) => e.stopPropagation()}
+        onError={handleVideoError}
+      />
+    );
+  }
+
+  return (
+    <img
+      src={url}
+      alt={filename}
+      className="lightbox-media"
+      draggable={false}
+      style={{
+        transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+        cursor: zoom > 1 ? "grab" : "zoom-in",
+      }}
+      onClick={(e) => e.stopPropagation()}
+      onError={() => onError("missing")}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onToggleDoubleClickZoom();
+      }}
+      onPointerDown={(e) => {
+        if (zoom <= 1) {
+          return;
+        }
+        dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+      }}
+    />
+  );
+}
