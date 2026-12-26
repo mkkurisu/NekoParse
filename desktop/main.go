@@ -7,14 +7,15 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/windows"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func main() {
-	app := NewApp()
+	winCfg := loadWindowConfig()
+	translucent, bgColor, linuxOpts, winOpts := buildPlatformWindowOptions(winCfg)
+	app := NewApp(translucent)
 
 	err := wails.Run(&options.App{
 		Title:            "NekoParse",
@@ -22,14 +23,12 @@ func main() {
 		Height:           600,
 		MinWidth:         720,
 		MinHeight:        480,
-		BackgroundColour: &options.RGBA{R: 10, G: 10, B: 12, A: 255},
+		BackgroundColour: bgColor,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		Windows: &windows.Options{
-			Theme:                windows.Dark,
-			WebviewGpuIsDisabled: false,
-		},
+		Linux:      linuxOpts,
+		Windows:    winOpts,
 		OnStartup:  app.startup,
 		OnShutdown: app.shutdown,
 		Bind: []any{

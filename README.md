@@ -46,7 +46,7 @@ Meet **Zippi** (**Zippi the Neko**), NekoParse's official mascot who unpacks arc
 - **High-Speed Import:** Direct `.zip` and zero-copy folder imports with stage-by-stage progress, group & 1:1 chat support, clean chat titles, WhatsApp Poll cards, and localized placeholders for deleted, omitted, view-once, or 0-byte corrupted export media.
 - **Instant Search & Navigation:** SQLite FTS5 search across both message bodies and sender names/phone numbers, Date Jump with active-only Month/Year picker, Starred messages with live sync, **"Who am I?"** sender alignment, and persistent last-read position per chat.
 - **Rich Media Gallery & Lightbox:** 6 dedicated tabs (Photos, GIFs, Videos, Audio, Stickers, Documents) with per-sender filtering, cached video/GIF cover thumbnails, zoomable Lightbox, inline `.opus` audio player (`1x` / `1.5x` / `2x`), and native system file/player launch (`ShellExecuteW` on Windows, `xdg-open` on Linux).
-- **Themes & Accessibility:** 5 built-in themes (`Liquid Glass`, `AMOLED Black`, `Obsidian Dark`, `WhatsApp Classic Dark`, `Clean Light`), custom accent colors, Low-End Performance Mode (opaque surfaces, zero blur/GIF overhead), and full `TR` / `EN` / `DE` localization.
+- **Themes & Accessibility:** 5 built-in themes (`Frosted Glass`, `AMOLED Black`, `Obsidian Dark`, `WhatsApp Classic Dark`, `Clean Light`), custom accent colors, Low-End Performance Mode (opaque surfaces, zero blur/GIF overhead), and full `TR` / `EN` / `DE` localization.
 
 ## Optional FFmpeg & Platform Notes
 
@@ -83,6 +83,15 @@ go test ./...
 cd ../desktop
 wails build -clean                 # Windows
 wails build -tags webkit2_41 -clean  # Linux
+```
+
+### NixOS (`nix develop`)
+```bash
+nix develop
+cd desktop
+wails build -tags webkit2_41 -clean
+# Pass --software-render if running on a VM or GPU driver with WebKitGTK compositing issues
+./build/bin/nekoparse --software-render
 ```
 
 ## Privacy & License

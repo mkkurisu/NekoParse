@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type {
   AppSettings,
@@ -12,6 +13,7 @@ import {
   VALID_PAGE_SIZES,
   normalizeHex,
 } from "../utils/settings";
+import { ToggleSwitchRow } from "./ToggleSwitchRow";
 
 const THEMES: readonly ThemeId[] = [
   "liquid-glass",
@@ -25,6 +27,7 @@ const LOCALES: readonly Locale[] = ["tr", "en", "de"];
 
 interface SettingsModalProps {
   open: boolean;
+  platformOs: string;
   settings: AppSettings;
   t: Translations;
   onUpdate: (patch: Partial<AppSettings>) => void;
@@ -33,12 +36,32 @@ interface SettingsModalProps {
 
 export function SettingsModal({
   open,
+  platformOs,
   settings,
   t,
   onUpdate,
   onClose,
 }: SettingsModalProps) {
   const [draftHex, setDraftHex] = useState(settings.accentColor);
+  const [linuxTranslucent, setLinuxTranslucent] = useState(false);
+
+  useEffect(() => {
+    if (!open || platformOs !== "linux") {
+      return;
+    }
+    let cancelled = false;
+    void desktopClient
+      .getLinuxWindowTranslucency()
+      .then((enabled) => {
+        if (!cancelled) {
+          setLinuxTranslucent(Boolean(enabled));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, platformOs]);
 
   if (!open) {
     return null;
@@ -130,29 +153,27 @@ export function SettingsModal({
             </div>
           </div>
 
-          <div className="setting-group">
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-                cursor: "pointer",
+          <ToggleSwitchRow
+            label={t.lowEndModeLabel}
+            description={t.lowEndModeDesc}
+            checked={settings.lowEndMode}
+            onToggle={() => onUpdate({ lowEndMode: !settings.lowEndMode })}
+          />
+
+          {platformOs === "linux" && (
+            <ToggleSwitchRow
+              label={t.linuxTranslucencyLabel}
+              description={t.linuxTranslucencyDesc}
+              checked={linuxTranslucent}
+              onToggle={() => {
+                const next = !linuxTranslucent;
+                setLinuxTranslucent(next);
+                void desktopClient.setLinuxWindowTranslucency(next).catch(() => {
+                  setLinuxTranslucent(!next);
+                });
               }}
-            >
-              <div>
-                <div className="setting-label">{t.lowEndModeLabel}</div>
-                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                  {t.lowEndModeDesc}
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.lowEndMode}
-                onChange={(e) => onUpdate({ lowEndMode: e.target.checked })}
-              />
-            </label>
-          </div>
+            />
+          )}
 
           <div className="setting-group">
             <span className="setting-label">{t.languageLabel}</span>

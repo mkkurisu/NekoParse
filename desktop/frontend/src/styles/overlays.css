@@ -114,17 +114,6 @@ html[data-low-end="true"] .modal-dialog {
   margin-top: 4px;
 }
 
-.accent-color-picker {
-  width: 34px;
-  height: 32px;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
 .accent-hex-input {
   width: 108px;
   flex: 0 0 auto;

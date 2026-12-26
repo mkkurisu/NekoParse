@@ -49,6 +49,9 @@ export function App() {
   );
 
   const ws = useWorkspaceState(settings.lastActiveChatId, t, persistActiveChat);
+  useEffect(() => {
+    document.documentElement.setAttribute("data-window-translucent", ws.windowTranslucent ? "true" : "false");
+  }, [ws.windowTranslucent]);
   const activeChat = ws.chats.find((c) => c.id === ws.activeChatId) ?? null;
   const activeChatId = activeChat?.id ?? null;
 
@@ -198,6 +201,7 @@ export function App() {
 
       <SettingsModal
         open={settingsOpen}
+        platformOs={ws.platformOs}
         settings={settings}
         t={t}
         onUpdate={updateSettings}
@@ -210,6 +214,7 @@ export function App() {
           index={lb.lightboxState.index}
           total={lb.lightboxState.total}
           hasMore={lb.lightboxState.hasMore}
+          platformOs={ws.platformOs}
           mediaOrigin={ws.mediaOrigin}
           locale={settings.locale}
           t={t}

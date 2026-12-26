@@ -3,14 +3,13 @@ import { Ban, EyeOff, ImageOff, Star } from "lucide-react";
 import { desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
+import { formatDateHeading, formatTime } from "../utils/format";
 import {
   detectDeletedMessageKind,
-  formatDateHeading,
   formatMediaFallbackLabel,
-  formatTime,
   parseOmittedMediaBody,
   sanitizeMessageBody,
-} from "../utils/format";
+} from "../utils/messageFormat";
 
 interface StarredPanelProps {
   chatId: string;
@@ -117,7 +116,7 @@ export function StarredPanel({
                 <span className="media-omitted-wrap">
                   <span className="media-omitted-badge">
                     <ImageOff size={13} />
-                    <span>{t.mediaOmitted}</span>
+                    <span>{t.omittedMediaLabels[omitted.kind]}</span>
                   </span>
                   {omitted.remainder !== "" && (
                     <span className="media-omitted-caption">{omitted.remainder}</span>

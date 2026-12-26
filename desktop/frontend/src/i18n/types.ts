@@ -1,4 +1,4 @@
-import type { MediaType } from "../types/models";
+import type { MediaType, OmittedMediaKind } from "../types/models";
 
 export interface Translations {
   appName: string;
@@ -54,6 +54,7 @@ export interface Translations {
   galleryTotal: string;
   viewOnceMedia: string;
   mediaOmitted: string;
+  omittedMediaLabels: Record<OmittedMediaKind, string>;
   deletedMessageSelf: string;
   deletedMessageOther: string;
   mediaLabels: Record<MediaType, string>;
@@ -68,6 +69,8 @@ export interface Translations {
   mediaUnavailable: string;
   videoCodecFallback: string;
   videoTranscoding: string;
+  videoTranscodeFailed: string;
+  videoLinuxGStreamerMissing: string;
   mediaFileMissingDetail: string;
   mediaEmptyFileDetail: string;
   mascotAlt: string;
@@ -97,6 +100,8 @@ export interface Translations {
   apply: string;
   lowEndModeLabel: string;
   lowEndModeDesc: string;
+  linuxTranslucencyLabel: string;
+  linuxTranslucencyDesc: string;
   languageLabel: string;
   languages: {
     tr: string;

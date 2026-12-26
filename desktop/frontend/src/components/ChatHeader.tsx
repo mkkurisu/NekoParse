@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import type { Translations } from "../i18n";
 import type { ChatRecord, DrawerTab, Participant } from "../types/models";
+import { ThemedSelect } from "./ThemedSelect";
 
 interface ChatHeaderProps {
   sidebarOpen: boolean;
@@ -50,23 +51,20 @@ export function ChatHeader({
 
       {chat && (
         <div className="chat-header-right">
-          <select
+          <ThemedSelect
             className="who-select"
-            aria-label={t.whoAmI}
+            ariaLabel={t.whoAmI}
             title={t.whoAmI}
-            value={chat.self_participant_id ?? ""}
-            onChange={(e) => {
-              const v = e.target.value;
-              onChangeSelf(v === "" ? null : Number(v));
-            }}
-          >
-            <option value="">{t.noneSelected}</option>
-            {participants.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            value={chat.self_participant_id === null ? "" : String(chat.self_participant_id)}
+            options={[
+              { value: "", label: t.noneSelected },
+              ...participants.map((p) => ({
+                value: String(p.id),
+                label: p.name,
+              })),
+            ]}
+            onChange={(v) => onChangeSelf(v === "" ? null : Number(v))}
+          />
 
           <div className="chat-header-actions">
             <button

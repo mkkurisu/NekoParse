@@ -14,6 +14,7 @@ interface LightboxProps {
   index: number;
   total?: number;
   hasMore?: boolean;
+  platformOs: string;
   mediaOrigin: string;
   locale: Locale;
   t: Translations;
@@ -28,6 +29,7 @@ export function Lightbox({
   index,
   total,
   hasMore = false,
+  platformOs,
   mediaOrigin,
   locale,
   t,
@@ -41,6 +43,7 @@ export function Lightbox({
   const [mediaError, setMediaError] = useState<MediaErrorKind>(null);
   const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const loadingMoreRef = useRef(false);
+  const triedTranscodeRef = useRef<Set<string>>(new Set());
 
   const current = items[index];
   const displayTotal = Math.max(total ?? items.length, items.length);
@@ -200,8 +203,10 @@ export function Lightbox({
         <LightboxStageContent
           key={current.id}
           current={current}
+          platformOs={platformOs}
           url={url}
           transcodeUrl={transcodeUrl}
+          triedTranscodeRef={triedTranscodeRef}
           zoom={zoom}
           pan={pan}
           mediaError={mediaError}

@@ -41,6 +41,8 @@ interface WailsAppAPI {
   ): Promise<GalleryPage>;
   ListMediaSenders(chatID: string, category: string): Promise<MediaSenderCount[]>;
   HasSystemFFmpeg(): Promise<boolean>;
+  GetLinuxWindowTranslucency(): Promise<boolean>;
+  SetLinuxWindowTranslucency(enabled: boolean): Promise<void>;
   OpenMediaExternal(chatID: string, filename: string): Promise<void>;
   SaveVideoThumb(chatID: string, filename: string, base64Jpeg: string): Promise<void>;
 }
@@ -137,6 +139,8 @@ export const desktopClient = {
   listMediaSenders: (chatId: string, category: GalleryCategory | "") =>
     app().ListMediaSenders(chatId, category),
   hasSystemFFmpeg: () => app().HasSystemFFmpeg(),
+  getLinuxWindowTranslucency: () => app().GetLinuxWindowTranslucency(),
+  setLinuxWindowTranslucency: (enabled: boolean) => app().SetLinuxWindowTranslucency(enabled),
   openMediaExternal: (chatId: string, filename: string) =>
     app().OpenMediaExternal(chatId, filename),
   saveVideoThumb: (chatId: string, filename: string, base64Jpeg: string) =>

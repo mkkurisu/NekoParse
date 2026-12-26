@@ -6,6 +6,7 @@ import { formatNumber } from "../utils/format";
 import type { LightboxLoadMoreResult, LightboxPagination } from "../utils/mediaHelpers";
 import { openMediaExternalWithToast } from "../utils/toast";
 import { GalleryListRow, GalleryVisualTile } from "./MediaGalleryItem";
+import { ThemedSelect } from "./ThemedSelect";
 
 const CATEGORIES: readonly GalleryCategory[] = ["image", "gif", "video", "audio", "sticker", "document"];
 
@@ -159,19 +160,19 @@ export function MediaGalleryPanel({
               })}
             </div>
           ) : (
-            <select
+            <ThemedSelect
               className="gallery-sender-select"
-              aria-label={t.filterBySender}
-              value={senderId}
-              onChange={(e) => setSenderId(Number(e.target.value))}
-            >
-              <option value={0}>{t.allSenders}</option>
-              {mediaSenders.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({formatNumber(s.media_count, locale)})
-                </option>
-              ))}
-            </select>
+              ariaLabel={t.filterBySender}
+              value={String(senderId)}
+              options={[
+                { value: "0", label: t.allSenders },
+                ...mediaSenders.map((s) => ({
+                  value: String(s.id),
+                  label: `${s.name} (${formatNumber(s.media_count, locale)})`,
+                })),
+              ]}
+              onChange={(v) => setSenderId(Number(v))}
+            />
           )}
         </div>
       )}

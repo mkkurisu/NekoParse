@@ -1,13 +1,12 @@
 import { Ban, EyeOff, ImageOff, Star } from "lucide-react";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
+import { formatTime, senderColor } from "../utils/format";
 import {
   detectDeletedMessageKind,
-  formatTime,
   parseOmittedMediaBody,
   sanitizeMessageBody,
-  senderColor,
-} from "../utils/format";
+} from "../utils/messageFormat";
 import { parsePoll } from "../utils/poll";
 import { MediaContent } from "./MediaContent";
 import { PollCard } from "./PollCard";
@@ -89,7 +88,7 @@ export function MessageBubble({
           <div className="media-omitted-wrap">
             <div className="media-omitted-badge">
               <ImageOff size={14} />
-              <span>{t.mediaOmitted}</span>
+              <span>{t.omittedMediaLabels[omitted.kind]}</span>
             </div>
             {omitted.remainder !== "" && (
               <div className="msg-body media-omitted-caption">{omitted.remainder}</div>

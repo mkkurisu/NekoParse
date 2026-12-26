@@ -101,9 +101,21 @@ export interface ImportSummary {
   skipped_lines: number;
 }
 
+export type OmittedMediaKind =
+  | "generic"
+  | "image"
+  | "video"
+  | "sticker"
+  | "audio"
+  | "gif"
+  | "document"
+  | "contact"
+  | "album";
+
 export interface PlatformInfo {
   os: string;
   mediaOrigin: string;
+  windowTranslucent: boolean;
 }
 
 export type ThemeId =

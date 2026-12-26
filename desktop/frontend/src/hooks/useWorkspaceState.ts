@@ -2,6 +2,32 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopClient, onImportProgress } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
 import type { ChatRecord, ImportProgress, Participant } from "../types/models";
+import { isDefaultSelfParticipantName } from "../utils/messageFormat";
+
+const NEUTRAL_CHATS_KEY = "nekoparse.neutralChats.v1";
+
+function loadNeutralChats(): Set<string> {
+  try {
+    const raw = localStorage.getItem(NEUTRAL_CHATS_KEY);
+    if (!raw) {
+      return new Set();
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? new Set(parsed.filter((x): x is string => typeof x === "string"))
+      : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveNeutralChats(set: Set<string>): void {
+  try {
+    localStorage.setItem(NEUTRAL_CHATS_KEY, JSON.stringify([...set]));
+  } catch {
+    // Ignore storage quota errors cleanly.
+  }
+}
 
 export function useWorkspaceState(
   initialChatId: string | null,
@@ -9,6 +35,8 @@ export function useWorkspaceState(
   onActiveChatPersisted: (id: string | null) => void
 ) {
   const [bootSplash, setBootSplash] = useState(true);
+  const [platformOs, setPlatformOs] = useState("");
+  const [windowTranslucent, setWindowTranslucent] = useState(false);
   const [mediaOrigin, setMediaOrigin] = useState("");
   const [chats, setChats] = useState<ChatRecord[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(initialChatId);
@@ -17,6 +45,9 @@ export function useWorkspaceState(
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const lastReadMapRef = useRef<Map<string, number>>(new Map());
+  const neutralChatsRef = useRef<Set<string>>(loadNeutralChats());
+  const chatsRef = useRef<ChatRecord[]>(chats);
+  chatsRef.current = chats;
 
   const refreshChats = useCallback(async () => {
     const list = await desktopClient.listChats();
@@ -45,6 +76,8 @@ export function useWorkspaceState(
       try {
         const info = await desktopClient.getPlatformInfo();
         if (active) {
+          setPlatformOs(info.os);
+          setWindowTranslucent(Boolean(info.windowTranslucent));
           setMediaOrigin(info.mediaOrigin);
         }
         await refreshChats();
@@ -68,8 +101,30 @@ export function useWorkspaceState(
     }
     let cancelled = false;
     void desktopClient.listParticipants(activeChatId).then((res) => {
-      if (!cancelled) {
-        setParticipants(res);
+      if (cancelled) {
+        return;
+      }
+      setParticipants(res);
+      const current = chatsRef.current.find((c) => c.id === activeChatId);
+      if (
+        current &&
+        current.self_participant_id === null &&
+        !neutralChatsRef.current.has(activeChatId)
+      ) {
+        const match = res.find((p) => isDefaultSelfParticipantName(p.name));
+        if (match) {
+          void desktopClient.setSelfParticipant(activeChatId, match.id).then(() => {
+            if (!cancelled) {
+              setChats((prev) =>
+                prev.map((c) =>
+                  c.id === activeChatId && c.self_participant_id === null
+                    ? { ...c, self_participant_id: match.id }
+                    : c
+                )
+              );
+            }
+          });
+        }
       }
     });
     return () => {
@@ -125,6 +180,12 @@ export function useWorkspaceState(
         return;
       }
       await desktopClient.setSelfParticipant(activeChatId, participantId);
+      if (participantId === null) {
+        neutralChatsRef.current.add(activeChatId);
+      } else {
+        neutralChatsRef.current.delete(activeChatId);
+      }
+      saveNeutralChats(neutralChatsRef.current);
       setChats((prev) =>
         prev.map((c) =>
           c.id === activeChatId ? { ...c, self_participant_id: participantId } : c
@@ -145,6 +206,8 @@ export function useWorkspaceState(
 
   return {
     bootSplash,
+    platformOs,
+    windowTranslucent,
     mediaOrigin,
     chats,
     activeChatId,

@@ -1,20 +1,20 @@
-/* Liquid Glass (Default) */
+/* Frosted Glass (Default — opaque unless native window translucency is active) */
 html[data-theme="liquid-glass"] {
   color-scheme: dark;
   --bg-app: radial-gradient(circle at 12% 10%, rgba(var(--accent-rgb), 0.14), transparent 45%),
     radial-gradient(circle at 88% 85%, rgba(56, 189, 248, 0.1), transparent 45%), #090b10;
-  --bg-sidebar: rgba(17, 21, 31, 0.72);
-  --bg-panel: rgba(17, 21, 31, 0.72);
-  --bg-header: rgba(20, 25, 37, 0.74);
-  --bg-modal: rgba(28, 35, 52, 0.88);
-  --bg-surface: rgba(20, 25, 37, 0.74);
-  --bg-elevated: rgba(28, 35, 52, 0.88);
-  --glass-bg: rgba(20, 25, 37, 0.74);
-  --bg-input: rgba(255, 255, 255, 0.06);
-  --bg-hover: rgba(255, 255, 255, 0.08);
-  --bg-bubble-other: rgba(27, 33, 49, 0.85);
-  --bg-bubble-self: rgba(var(--accent-rgb), 0.22);
-  --bg-system: rgba(255, 255, 255, 0.07);
+  --bg-sidebar: #11151f;
+  --bg-panel: #11151f;
+  --bg-header: #141925;
+  --bg-modal: #1c2334;
+  --bg-surface: #141925;
+  --bg-elevated: #1c2334;
+  --glass-bg: #141925;
+  --bg-input: #222938;
+  --bg-hover: #283042;
+  --bg-bubble-other: #1b2131;
+  --bg-bubble-self: rgba(var(--accent-rgb), 0.24);
+  --bg-system: #1f2636;
   --bg-solid-app: #12151c;
   --bg-solid-panel: #151922;
   --bg-solid-modal: #181c26;
@@ -29,6 +29,29 @@ html[data-theme="liquid-glass"] {
   --scrollbar-thumb: rgba(148, 163, 184, 0.32);
   --scrollbar-thumb-hover: rgba(148, 163, 184, 0.55);
   --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* Conditional translucent surfaces ONLY when native blur backdrop is enabled and low-end is off */
+html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-end="true"]) {
+  --bg-app: radial-gradient(circle at 12% 10%, rgba(var(--accent-rgb), 0.12), transparent 45%),
+    rgba(9, 11, 16, 0.58);
+  --bg-sidebar: rgba(17, 21, 31, 0.62);
+  --bg-panel: rgba(17, 21, 31, 0.66);
+  --bg-header: rgba(20, 25, 37, 0.64);
+  --bg-modal: rgba(28, 35, 52, 0.88);
+  --bg-surface: rgba(20, 25, 37, 0.64);
+  --bg-elevated: rgba(28, 35, 52, 0.88);
+  --glass-bg: rgba(20, 25, 37, 0.64);
+  --bg-input: rgba(255, 255, 255, 0.08);
+  --bg-hover: rgba(255, 255, 255, 0.1);
+  --bg-bubble-other: rgba(27, 33, 49, 0.86);
+  --bg-system: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-end="true"]),
+html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-end="true"]) body,
+html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-end="true"]) #root {
+  background: transparent;
 }
 
 /* AMOLED Black */

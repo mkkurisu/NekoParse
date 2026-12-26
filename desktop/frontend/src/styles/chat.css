@@ -56,6 +56,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  contain: layout style;
 }
 
 .feed-chunk-btn {
@@ -173,6 +174,13 @@
   font-style: italic;
 }
 
+.media-omitted-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
 .media-omitted-badge {
   display: inline-flex;
   align-items: center;
@@ -183,6 +191,10 @@
   color: var(--text-muted);
   font-size: 12px;
   font-style: italic;
+}
+
+.media-omitted-caption {
+  word-break: break-word;
 }
 
 .star-btn {

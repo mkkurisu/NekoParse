@@ -44,16 +44,18 @@ jobs:
       - name: Package Linux deliverables (.deb, .AppImage, .tar.gz, raw binary)
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [[ ! "$VERSION" =~ ^[0-9] ]]; then
-            VERSION="1.0.0"
+          RAW_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$RAW_VERSION" =~ ^[0-9] ]]; then
+            RAW_VERSION="1.0.0"
           fi
+          DEB_VERSION="$(printf '%s' "$RAW_VERSION" | sed -E 's/-(alpha|beta|rc)/~\1/g')"
 
           BIN="desktop/build/bin/nekoparse"
           ICON="assets/icons/nekoparse-app-256.png"
           test -f "$BIN"
           test -f "$ICON"
 
+          rm -rf dist-linux
           mkdir -p dist-linux
           cp "$BIN" dist-linux/nekoparse-linux-x86_64
           chmod +x dist-linux/nekoparse-linux-x86_64
@@ -80,7 +82,7 @@ jobs:
           cp "$ICON" "$STAGE_TAR/nekoparse.png"
           tar -C "$STAGE_TAR" -czf dist-linux/nekoparse-linux-x86_64.tar.gz .
 
-          # 2. Debian package
+          # 2. Debian package (single authoritative version with tilde pre-release)
           DEB_DIR="$(mktemp -d)"
           mkdir -p "$DEB_DIR/DEBIAN" \
             "$DEB_DIR/usr/bin" \
@@ -92,15 +94,17 @@ jobs:
           cp "$ICON" "$DEB_DIR/usr/share/icons/hicolor/256x256/apps/nekoparse.png"
           cat > "$DEB_DIR/DEBIAN/control" << EOF
           Package: nekoparse
-          Version: ${VERSION}
+          Version: ${DEB_VERSION}
           Section: utils
           Priority: optional
           Architecture: amd64
           Maintainer: mkkurisu <mkkurisu@users.noreply.github.com>
           Depends: libgtk-3-0, libwebkit2gtk-4.1-0
+          Recommends: gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-libav
+          Suggests: ffmpeg
           Description: Offline, high-speed WhatsApp chat archive viewer
           EOF
-          dpkg-deb --build --root-owner-group "$DEB_DIR" "dist-linux/nekoparse_${VERSION}_amd64.deb"
+          dpkg-deb --build --root-owner-group "$DEB_DIR" "dist-linux/nekoparse_${DEB_VERSION}_amd64.deb"
 
           # 3. AppImage
           APPDIR="$(mktemp -d)/NekoParse.AppDir"
@@ -124,6 +128,33 @@ jobs:
 
           rm -f io.github.mkkurisu.nekoparse.desktop appimagetool.AppImage
           ls -lh dist-linux/
+
+      - name: Verify Linux .deb package
+        run: |
+          set -euo pipefail
+          mapfile -t DEBS < <(find dist-linux -maxdepth 1 -type f -name '*.deb' | sort)
+          if [[ "${#DEBS[@]}" -ne 1 ]]; then
+            echo "ERROR: Expected exactly 1 .deb file, found ${#DEBS[@]}:"
+            printf '  %s\n' "${DEBS[@]}"
+            exit 1
+          fi
+          DEB_FILE="${DEBS[0]}"
+          DEB_VER="$(dpkg-deb -f "$DEB_FILE" Version)"
+          DEB_REC="$(dpkg-deb -f "$DEB_FILE" Recommends)"
+          echo "DEB_FILE=${DEB_FILE}"
+          echo "DEB_VERSION=${DEB_VER}"
+          echo "DEB_RECOMMENDS=${DEB_REC}"
+          if [[ "$DEB_VER" =~ -(alpha|beta|rc) ]]; then
+            echo "ERROR: Invalid hyphenated pre-release Debian version: ${DEB_VER}"
+            exit 1
+          fi
+          for pkg in gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav; do
+            if [[ "$DEB_REC" != *"$pkg"* ]]; then
+              echo "ERROR: Missing recommended package ${pkg} in: ${DEB_REC}"
+              exit 1
+            fi
+          done
+          echo "All .deb assertions passed."
 
       - uses: actions/upload-artifact@v4
         with:

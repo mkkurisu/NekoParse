@@ -3,14 +3,12 @@ import { Ban, EyeOff, ImageOff } from "lucide-react";
 import { desktopClient } from "../api/desktopClient";
 import { formatMessage, type Translations } from "../i18n";
 import type { Locale, SearchHit } from "../types/models";
+import { formatDateHeading, formatNumber, formatTime } from "../utils/format";
 import {
   detectDeletedMessageKind,
-  formatDateHeading,
   formatMediaFallbackLabel,
-  formatNumber,
-  formatTime,
   parseOmittedMediaBody,
-} from "../utils/format";
+} from "../utils/messageFormat";
 
 const PAGE_SIZE = 40;
 
@@ -178,7 +176,7 @@ export function SearchPanel({
                 <span className="media-omitted-wrap">
                   <span className="media-omitted-badge">
                     <ImageOff size={13} />
-                    <span>{t.mediaOmitted}</span>
+                    <span>{t.omittedMediaLabels[omitted.kind]}</span>
                   </span>
                   {omittedRemainderNode && (
                     <span className="media-omitted-caption">{omittedRemainderNode}</span>

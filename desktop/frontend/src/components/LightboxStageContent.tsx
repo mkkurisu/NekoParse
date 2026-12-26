@@ -1,27 +1,26 @@
 import { useEffect, useRef, useState, type MutableRefObject, type SyntheticEvent } from "react";
 import { ExternalLink, Music } from "lucide-react";
-import { desktopClient } from "../api/desktopClient";
 import type { Translations } from "../i18n";
 import type { Locale, MessageRecord } from "../types/models";
 import { formatDateHeading } from "../utils/format";
+import {
+  checkSystemFFmpeg,
+  mediaErrorDetail,
+  probeTranscodeUrl,
+  type MediaErrorKind,
+} from "../utils/lightboxProbe";
 import { isEmptyMediaUrl, isVideoFilename } from "../utils/mediaHelpers";
 import { AudioPlayer } from "./AudioPlayer";
 
-export type MediaErrorKind = "codec" | "missing" | "empty" | null;
+export type { MediaErrorKind };
 type FallbackPhase = "none" | "converting" | "ready" | "failed";
-
-let ffmpegCheckPromise: Promise<boolean> | null = null;
-function checkSystemFFmpeg(): Promise<boolean> {
-  if (!ffmpegCheckPromise) {
-    ffmpegCheckPromise = desktopClient.hasSystemFFmpeg().catch(() => false);
-  }
-  return ffmpegCheckPromise;
-}
 
 interface LightboxStageContentProps {
   current: MessageRecord;
+  platformOs: string;
   url: string;
   transcodeUrl: string;
+  triedTranscodeRef: MutableRefObject<Set<string>>;
   zoom: number;
   pan: { x: number; y: number };
   mediaError: MediaErrorKind;
@@ -35,8 +34,10 @@ interface LightboxStageContentProps {
 
 export function LightboxStageContent({
   current,
+  platformOs,
   url,
   transcodeUrl,
+  triedTranscodeRef,
   zoom,
   pan,
   mediaError,
@@ -56,32 +57,25 @@ export function LightboxStageContent({
     const el = videoRef.current;
     return () => {
       unmountingRef.current = true;
-      if (!el) {
-        return;
-      }
+      if (!el) return;
       el.onerror = null;
       el.pause();
       el.removeAttribute("src");
       el.load();
     };
-  }, [current.id]);
+  }, [current.id, fallbackPhase]);
 
   const filename = current.media_filename ?? "";
+  const mediaKey = `${current.chat_id}\0${filename}`;
   const isAudio = current.media_type === "audio";
   const isMp4Gif = current.media_type === "gif" && isVideoFilename(filename);
   const isVideo = current.media_type === "video" || isMp4Gif;
 
   if (mediaError) {
-    const detail =
-      mediaError === "empty"
-        ? t.mediaEmptyFileDetail
-        : mediaError === "codec"
-          ? t.videoCodecFallback
-          : t.mediaFileMissingDetail;
     return (
       <div className="lightbox-error" onClick={(e) => e.stopPropagation()}>
         <span style={{ fontWeight: 600 }}>{t.mediaUnavailable}</span>
-        <span className="lightbox-error-detail">{detail}</span>
+        <span className="lightbox-error-detail">{mediaErrorDetail(mediaError, t)}</span>
         <span style={{ fontSize: 12, opacity: 0.75, wordBreak: "break-all" }}>{filename}</span>
         {mediaError !== "empty" && (
           <button type="button" className="btn btn-accent" onClick={onOpenExternal}>
@@ -95,9 +89,7 @@ export function LightboxStageContent({
 
   const handleMediaLoadError = () => {
     void isEmptyMediaUrl(url).then((isEmpty) => {
-      if (!unmountingRef.current) {
-        onError(isEmpty ? "empty" : "missing");
-      }
+      if (!unmountingRef.current) onError(isEmpty ? "empty" : "missing");
     });
   };
 
@@ -120,74 +112,68 @@ export function LightboxStageContent({
   }
 
   const triggerCodecFallback = () => {
-    if (fallbackPhase === "converting" || fallbackPhase === "ready") {
+    if (fallbackPhase === "converting" || fallbackPhase === "failed") return;
+    if (fallbackPhase === "ready" || triedTranscodeRef.current.has(mediaKey) || !transcodeUrl) {
       setFallbackPhase("failed");
-      onError("codec");
+      onError(platformOs === "linux" ? "linux_gstreamer" : "codec");
       return;
     }
-    if (fallbackPhase === "none" && transcodeUrl) {
-      void checkSystemFFmpeg().then((hasFFmpeg) => {
-        if (unmountingRef.current) {
-          return;
-        }
-        if (hasFFmpeg) {
-          setFallbackPhase("converting");
+    void checkSystemFFmpeg().then((hasFFmpeg) => {
+      if (unmountingRef.current) return;
+      if (!hasFFmpeg) {
+        setFallbackPhase("failed");
+        onError("codec");
+        return;
+      }
+      triedTranscodeRef.current.add(mediaKey);
+      setFallbackPhase("converting");
+      void probeTranscodeUrl(transcodeUrl).then((result) => {
+        if (unmountingRef.current) return;
+        if (result === "ok") {
+          setFallbackPhase("ready");
         } else {
           setFallbackPhase("failed");
-          onError("codec");
+          onError(result === "empty" ? "empty" : "transcode_failed");
         }
       });
-      return;
-    }
-    onError("codec");
+    });
   };
 
   const handleVideoError = (e: SyntheticEvent<HTMLVideoElement>) => {
     const el = e.currentTarget;
-    if (unmountingRef.current || !el.getAttribute("src")) {
-      return;
-    }
-    const code = el.error?.code ?? 0;
-    const isCodec = code === 3 || code === 4;
+    if (unmountingRef.current || !el.getAttribute("src")) return;
+    const isCodec = (el.error?.code ?? 0) === 3 || (el.error?.code ?? 0) === 4;
     if (fallbackPhase === "none") {
       void isEmptyMediaUrl(url).then((isEmpty) => {
-        if (unmountingRef.current) {
-          return;
-        }
-        if (isEmpty) {
-          onError("empty");
-        } else if (isCodec) {
-          triggerCodecFallback();
-        } else {
-          onError("missing");
-        }
+        if (unmountingRef.current) return;
+        if (isEmpty) onError("empty");
+        else if (isCodec) triggerCodecFallback();
+        else onError("missing");
       });
       return;
     }
-    if (isCodec) {
-      triggerCodecFallback();
-      return;
-    }
-    onError("missing");
+    if (isCodec) triggerCodecFallback();
+    else onError("missing");
   };
 
   const handleVideoFrameReady = (e: SyntheticEvent<HTMLVideoElement>) => {
     const el = e.currentTarget;
-    if (unmountingRef.current || !el.getAttribute("src")) {
-      return;
-    }
-    if (el.videoWidth === 0) {
+    if (!unmountingRef.current && el.getAttribute("src") && el.videoWidth === 0) {
       el.pause();
       triggerCodecFallback();
-      return;
-    }
-    if (fallbackPhase === "converting") {
-      setFallbackPhase("ready");
     }
   };
 
   if (isVideo) {
-    const usingTranscode = fallbackPhase === "converting" || fallbackPhase === "ready";
+    if (fallbackPhase === "converting") {
+      return (
+        <div className="lightbox-transcode-card" onClick={(e) => e.stopPropagation()}>
+          <span className="feed-spinner" />
+          <span>{t.videoTranscoding}</span>
+        </div>
+      );
+    }
+    const usingTranscode = fallbackPhase === "ready";
     return (
       <div className="lightbox-video-wrap" onClick={(e) => e.stopPropagation()}>
         <video
@@ -202,19 +188,8 @@ export function LightboxStageContent({
           className="lightbox-media"
           onLoadedMetadata={handleVideoFrameReady}
           onLoadedData={handleVideoFrameReady}
-          onCanPlay={(e) => {
-            if (fallbackPhase === "converting" && e.currentTarget.videoWidth > 0) {
-              setFallbackPhase("ready");
-            }
-          }}
           onError={handleVideoError}
         />
-        {fallbackPhase === "converting" && (
-          <div className="lightbox-transcoding">
-            <span className="feed-spinner" />
-            <span>{t.videoTranscoding}</span>
-          </div>
-        )}
       </div>
     );
   }
@@ -237,10 +212,7 @@ export function LightboxStageContent({
         onToggleDoubleClickZoom();
       }}
       onPointerDown={(e) => {
-        if (zoom <= 1) {
-          return;
-        }
-        dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+        if (zoom > 1) dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
       }}
     />
   );

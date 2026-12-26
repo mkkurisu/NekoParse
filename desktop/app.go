@@ -16,27 +16,30 @@ import (
 
 // PlatformInfo describes host runtime details needed by the frontend.
 type PlatformInfo struct {
-	OS          string `json:"os"`
-	MediaOrigin string `json:"mediaOrigin"`
+	OS                string `json:"os"`
+	MediaOrigin       string `json:"mediaOrigin"`
+	WindowTranslucent bool   `json:"windowTranslucent"`
 }
 
 // App exposes NekoParse desktop services to the Wails frontend.
 type App struct {
-	ctx           context.Context
-	db            *db.Database
-	mediaServer   *MediaServer
-	thumbs        *ThumbCache
-	transcoder    *TranscodeCache
-	chatsDir      string
-	initErr       error
-	gifBackfillMu sync.Mutex
-	gifBackfilled map[string]bool
+	ctx               context.Context
+	db                *db.Database
+	mediaServer       *MediaServer
+	thumbs            *ThumbCache
+	transcoder        *TranscodeCache
+	chatsDir          string
+	initErr           error
+	windowTranslucent bool
+	gifBackfillMu     sync.Mutex
+	gifBackfilled     map[string]bool
 }
 
 // NewApp constructs an unstarted App instance.
-func NewApp() *App {
+func NewApp(windowTranslucent bool) *App {
 	return &App{
-		gifBackfilled: make(map[string]bool),
+		windowTranslucent: windowTranslucent,
+		gifBackfilled:     make(map[string]bool),
 	}
 }
 
@@ -108,11 +111,12 @@ func (a *App) requireDB() (*db.Database, error) {
 	return a.db, nil
 }
 
-// GetPlatformInfo returns the host OS and authenticated loopback media origin.
+// GetPlatformInfo returns the host OS, media origin, and native translucency state.
 func (a *App) GetPlatformInfo() PlatformInfo {
 	return PlatformInfo{
-		OS:          runtime.GOOS,
-		MediaOrigin: a.mediaServer.Origin(),
+		OS:                runtime.GOOS,
+		MediaOrigin:       a.mediaServer.Origin(),
+		WindowTranslucent: a.windowTranslucent,
 	}
 }
 

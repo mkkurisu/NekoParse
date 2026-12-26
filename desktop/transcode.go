@@ -100,8 +100,16 @@ func (tc *TranscodeCache) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeEmptyMediaError(w)
 		return
 	}
-	if err != nil || !serveCachedMP4(w, r, outPath, filename) {
+	if errors.Is(err, context.DeadlineExceeded) {
+		http.Error(w, "transcode timeout", http.StatusGatewayTimeout)
+		return
+	}
+	if os.IsNotExist(err) {
 		http.NotFound(w, r)
+		return
+	}
+	if err != nil || !serveCachedMP4(w, r, outPath, filename) {
+		http.Error(w, "transcode failed", http.StatusInternalServerError)
 	}
 }
 
@@ -152,6 +160,8 @@ func (tc *TranscodeCache) runTranscode(srcPath, outPath string) error {
 	hideCmdWindow(cmd)
 	if err = cmd.Run(); err == nil {
 		err = os.Rename(tmpPath, outPath)
+	} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		err = context.DeadlineExceeded
 	}
 	if err != nil {
 		_ = os.Remove(tmpPath)
