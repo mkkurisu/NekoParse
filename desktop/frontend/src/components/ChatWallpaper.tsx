@@ -14,9 +14,10 @@ interface ChatWallpaperProps {
 
 function renderNode(node: SvgPrimitive, idx: number) {
   const isLine = node.tag === "line";
-  const fill = !isLine && node.fill ? "currentColor" : "none";
-  const stroke = isLine || node.stroke ? "currentColor" : "none";
-  const strokeWidth = node.strokeWidth ?? (stroke === "currentColor" ? 1.5 : undefined);
+  const paint = node.color ?? "currentColor";
+  const fill = !isLine && node.fill ? paint : "none";
+  const stroke = isLine || node.stroke ? paint : "none";
+  const strokeWidth = node.strokeWidth ?? (stroke !== "none" ? 1.5 : undefined);
   const common = {
     fill,
     stroke,
@@ -24,6 +25,7 @@ function renderNode(node: SvgPrimitive, idx: number) {
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     opacity: node.opacity,
+    transform: node.transform,
   };
 
   switch (node.tag) {

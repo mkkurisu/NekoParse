@@ -5,6 +5,11 @@
   --accent: #3b82f6;
   --accent-rgb: 59, 130, 246;
   --accent-soft: rgba(var(--accent-rgb), 0.45);
+  --accent-bubble-dark: rgb(30, 48, 84);
+  --accent-bubble-translucent: rgba(30, 48, 84, 0.95);
+  --accent-bubble-amoled: rgb(27, 48, 84);
+  --accent-bubble-obsidian: rgb(32, 49, 82);
+  --accent-bubble-light: rgb(224, 235, 254);
 
   --radius-sm: 8px;
   --radius-md: 12px;

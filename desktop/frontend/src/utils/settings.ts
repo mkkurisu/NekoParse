@@ -108,6 +108,23 @@ export function saveSettings(settings: AppSettings): void {
   }
 }
 
+function mixRgb(
+  r: number,
+  g: number,
+  b: number,
+  br: number,
+  bg: number,
+  bb: number,
+  weight: number
+): [number, number, number] {
+  const w = Math.min(1, Math.max(0, weight));
+  return [
+    Math.round(r * w + br * (1 - w)),
+    Math.round(g * w + bg * (1 - w)),
+    Math.round(b * w + bb * (1 - w)),
+  ];
+}
+
 export function applyThemeToDOM(settings: AppSettings): void {
   const root = document.documentElement;
   root.setAttribute("data-theme", settings.theme);
@@ -119,4 +136,14 @@ export function applyThemeToDOM(settings: AppSettings): void {
   const b = parseInt(hex.slice(5, 7), 16);
   root.style.setProperty("--accent-rgb", `${r}, ${g}, ${b}`);
   root.style.setProperty("--accent-soft", `rgba(${r}, ${g}, ${b}, 0.45)`);
+
+  const [dr, dg, db] = mixRgb(r, g, b, 20, 25, 37, 0.26);
+  const [ar, ag, ab] = mixRgb(r, g, b, 14, 16, 21, 0.28);
+  const [or, og, ob] = mixRgb(r, g, b, 23, 27, 38, 0.25);
+  const [lr, lg, lb] = mixRgb(r, g, b, 255, 255, 255, 0.16);
+  root.style.setProperty("--accent-bubble-dark", `rgb(${dr}, ${dg}, ${db})`);
+  root.style.setProperty("--accent-bubble-translucent", `rgba(${dr}, ${dg}, ${db}, 0.95)`);
+  root.style.setProperty("--accent-bubble-amoled", `rgb(${ar}, ${ag}, ${ab})`);
+  root.style.setProperty("--accent-bubble-obsidian", `rgb(${or}, ${og}, ${ob})`);
+  root.style.setProperty("--accent-bubble-light", `rgb(${lr}, ${lg}, ${lb})`);
 }

@@ -124,5 +124,9 @@ export interface Translations {
     done: string;
   };
   importError: string;
+  zipFilterLabel: string;
+  allFilesFilterLabel: string;
+  importInvalidZip: string;
+  importUnreadablePath: string;
   loading: string;
 }

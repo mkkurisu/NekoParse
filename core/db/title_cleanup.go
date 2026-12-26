@@ -13,7 +13,7 @@ const chatTitlesCleanMetaKey = "chat_titles_clean_v1"
 // CleanChatTitle strips invisible bidi marks, collapses repeated spaces,
 // and trims localized WhatsApp export title prefixes/suffixes.
 func CleanChatTitle(raw string) string {
-	s := parser.StripInvisibleMarkers(raw)
+	s := parser.StripBidiAndReplacement(raw)
 	s = strings.ReplaceAll(s, "\u202f", " ")
 	s = strings.ReplaceAll(s, "\u00a0", " ")
 	s = strings.Join(strings.Fields(s), " ")

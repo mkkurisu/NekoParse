@@ -109,7 +109,7 @@ export const en: Translations = {
     "liquid-glass": "Frosted Glass",
     amoled: "AMOLED Black",
     obsidian: "Obsidian Dark",
-    "whatsapp-dark": "WhatsApp Classic Dark",
+    "whatsapp-dark": "Classic Dark",
     "clean-light": "Clean Light",
   },
   accentColorLabel: "Accent Color",
@@ -148,5 +148,9 @@ export const en: Translations = {
     done: "Import complete",
   },
   importError: "Import failed: {error}",
+  zipFilterLabel: "ZIP Archives (*.zip)",
+  allFilesFilterLabel: "All Files (*)",
+  importInvalidZip: "Please select a valid .zip archive.",
+  importUnreadablePath: "The selected file or folder could not be read. Its filename may contain corrupted bytes or access may be blocked by the system portal.",
   loading: "Loading...",
 };

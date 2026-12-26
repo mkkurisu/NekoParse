@@ -109,7 +109,7 @@ export const de: Translations = {
     "liquid-glass": "Frosted Glass",
     amoled: "AMOLED Schwarz",
     obsidian: "Obsidian Dunkel",
-    "whatsapp-dark": "WhatsApp Klassisch Dunkel",
+    "whatsapp-dark": "Klassisch Dunkel",
     "clean-light": "Helles Design",
   },
   accentColorLabel: "Akzentfarbe",
@@ -148,5 +148,9 @@ export const de: Translations = {
     done: "Import abgeschlossen",
   },
   importError: "Import fehlgeschlagen: {error}",
+  zipFilterLabel: "ZIP-Archive (*.zip)",
+  allFilesFilterLabel: "Alle Dateien (*)",
+  importInvalidZip: "Bitte wählen Sie ein gültiges .zip-Archiv aus.",
+  importUnreadablePath: "Die ausgewählte Datei oder der Ordner konnte nicht gelesen werden. Der Dateiname enthält möglicherweise ungültige Bytes oder das Systemportal blockiert den Zugriff.",
   loading: "Wird geladen...",
 };

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 func isInvisibleMark(r rune) bool {
@@ -70,7 +71,7 @@ func foldFilename(name string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for _, r := range s {
-		if unicode.Is(unicode.Mn, r) {
+		if r == utf8.RuneError || unicode.Is(unicode.Mn, r) {
 			continue
 		}
 		b.WriteRune(foldRune(r))

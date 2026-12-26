@@ -128,31 +128,40 @@ export function useWorkspaceState(
         return;
       }
       setImportError(null);
-      const picked =
-        kind === "zip"
-          ? await desktopClient.pickZipFile()
-          : await desktopClient.pickFolder();
-      if (!picked) {
-        return;
-      }
       setImporting(true);
-      setImportProgress({ stage: "preparing", current: 0, total: 0, message: "" });
       try {
         const summary =
           kind === "zip"
-            ? await desktopClient.importZip(picked)
-            : await desktopClient.importFolder(picked, false);
+            ? await desktopClient.pickAndImportZip(t.zipFilterLabel, t.allFilesFilterLabel)
+            : await desktopClient.pickAndImportFolder(false);
+        if (!summary) {
+          return;
+        }
         await refreshChats();
         setActiveChatId(summary.chat.id);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        setImportError(formatMessage(t.importError, { error: msg }));
+        if (msg.includes("ERR_NOT_ZIP")) {
+          setImportError(t.importInvalidZip);
+        } else if (msg.includes("ERR_UNREADABLE_PATH")) {
+          setImportError(t.importUnreadablePath);
+        } else {
+          setImportError(formatMessage(t.importError, { error: msg }));
+        }
       } finally {
         setImporting(false);
         setImportProgress(null);
       }
     },
-    [importing, refreshChats, t.importError]
+    [
+      importing,
+      refreshChats,
+      t.allFilesFilterLabel,
+      t.importError,
+      t.importInvalidZip,
+      t.importUnreadablePath,
+      t.zipFilterLabel,
+    ]
   );
 
   const deleteChat = useCallback(

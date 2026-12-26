@@ -1,3 +1,34 @@
+/* Multi-color SVG wallpaper palettes (Dark themes default, Clean Light override) */
+html[data-theme] {
+  --wp-neko-1: #38bdf8;
+  --wp-neko-2: #0ea5e9;
+  --wp-neko-3: #818cf8;
+  --wp-sakura-1: #f4b8c8;
+  --wp-sakura-2: #fff0f5;
+  --wp-sakura-3: #e598b2;
+  --wp-cyber-1: #2dd4bf;
+  --wp-cyber-2: #a78bfa;
+  --wp-manga-1: #fbbf24;
+  --wp-manga-2: #fb7185;
+  --wp-origami-1: #c084fc;
+  --wp-origami-2: #60a5fa;
+}
+
+html[data-theme="clean-light"] {
+  --wp-neko-1: #0284c7;
+  --wp-neko-2: #2563eb;
+  --wp-neko-3: #4f46e5;
+  --wp-sakura-1: #db2777;
+  --wp-sakura-2: #e17a9b;
+  --wp-sakura-3: #be5a7c;
+  --wp-cyber-1: #0d9488;
+  --wp-cyber-2: #7c3aed;
+  --wp-manga-1: #d97706;
+  --wp-manga-2: #e11d48;
+  --wp-origami-1: #7c3aed;
+  --wp-origami-2: #2563eb;
+}
+
 .chat-wallpaper-layer {
   position: absolute;
   inset: 0;

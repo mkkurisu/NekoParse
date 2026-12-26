@@ -109,7 +109,7 @@ export const tr: Translations = {
     "liquid-glass": "Frosted Glass",
     amoled: "AMOLED Siyah",
     obsidian: "Obsidian Koyu",
-    "whatsapp-dark": "WhatsApp Klasik Koyu",
+    "whatsapp-dark": "Klasik Koyu",
     "clean-light": "Temiz Açık",
   },
   accentColorLabel: "Vurgu Rengi",
@@ -148,5 +148,9 @@ export const tr: Translations = {
     done: "İçe aktarma tamamlandı",
   },
   importError: "İçe aktarma başarısız: {error}",
+  zipFilterLabel: "ZIP Arşivleri (*.zip)",
+  allFilesFilterLabel: "Tüm Dosyalar (*)",
+  importInvalidZip: "Lütfen geçerli bir .zip dosyası seçin.",
+  importUnreadablePath: "Seçilen dosya veya klasör okunamadı. Dosya adı bozuk karakterler içeriyor olabilir veya sistem izin vermiyor.",
   loading: "Yükleniyor...",
 };

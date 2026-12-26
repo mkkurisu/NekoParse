@@ -55,7 +55,7 @@
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
-  padding: 16px 24px 88px;
+  padding: 16px 64px 116px 24px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -101,6 +101,7 @@
   padding: 5px 12px;
   border-radius: var(--radius-pill);
   background: var(--bg-system);
+  border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
   font-size: 12px;
   text-align: center;

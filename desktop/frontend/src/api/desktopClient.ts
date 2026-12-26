@@ -20,6 +20,8 @@ interface WailsAppAPI {
   ExitApp(): Promise<void>;
   PickZipFile(): Promise<string>;
   PickFolder(): Promise<string>;
+  PickAndImportZip(zipFilterLabel: string, allFilesFilterLabel: string): Promise<ImportSummary | null>;
+  PickAndImportFolder(copyMedia: boolean): Promise<ImportSummary | null>;
   ImportZip(path: string): Promise<ImportSummary>;
   ImportFolder(path: string, copyMedia: boolean): Promise<ImportSummary>;
   ListChats(): Promise<ChatRecord[]>;
@@ -119,6 +121,9 @@ export const desktopClient = {
   exitApp: () => app().ExitApp(),
   pickZipFile: () => app().PickZipFile(),
   pickFolder: () => app().PickFolder(),
+  pickAndImportZip: (zipFilterLabel: string, allFilesFilterLabel: string) =>
+    app().PickAndImportZip(zipFilterLabel, allFilesFilterLabel),
+  pickAndImportFolder: (copyMedia = false) => app().PickAndImportFolder(copyMedia),
   importZip: (path: string) => app().ImportZip(path),
   importFolder: (path: string, copyMedia = false) => app().ImportFolder(path, copyMedia),
   listChats: () => app().ListChats(),

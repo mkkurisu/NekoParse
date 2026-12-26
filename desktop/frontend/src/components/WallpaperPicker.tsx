@@ -49,7 +49,7 @@ export function WallpaperPicker({
                   <ChatWallpaper
                     idPrefix={`preview-${id}`}
                     pattern={id}
-                    opacity={Math.max(safeOpacity, 0.22)}
+                    opacity={Math.max(safeOpacity, 0.28)}
                     className="wallpaper-preview-svg"
                   />
                 )}

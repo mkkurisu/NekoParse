@@ -80,10 +80,11 @@ func ImportZipReader(
 		if zf.FileInfo().IsDir() {
 			continue
 		}
-		cleanRel, ok := validateZipEntryPath(zf.Name)
+		entryName := decodeZipEntryName(zf)
+		cleanRel, ok := validateZipEntryPath(entryName)
 		if !ok {
 			_ = os.RemoveAll(mediaRoot)
-			return models.ImportSummary{}, fmt.Errorf("unsafe zip entry path: %q", zf.Name)
+			return models.ImportSummary{}, fmt.Errorf("unsafe zip entry path: %q", entryName)
 		}
 		if shouldIgnoreZipEntry(cleanRel) {
 			continue
