@@ -21,8 +21,8 @@
 }
 
 .media-img-frame {
-  min-width: 120px;
-  min-height: 120px;
+  min-width: 200px;
+  min-height: 180px;
   background: var(--bg-input);
   display: flex;
   align-items: center;

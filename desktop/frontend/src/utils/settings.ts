@@ -5,6 +5,12 @@ import type {
   PageSizeOption,
   ThemeId,
 } from "../types/models";
+import {
+  DEFAULT_WALLPAPER_OPACITY,
+  DEFAULT_WALLPAPER_PATTERN,
+  clampWallpaperOpacity,
+  isWallpaperPattern,
+} from "./wallpaperPatterns";
 
 const STORAGE_KEY = "nekoparse.settings.v1";
 
@@ -27,8 +33,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lowEndMode: false,
   locale: "en",
   pageSize: 100,
-  defaultOpenOrder: "oldest",
+  defaultOpenOrder: "latest",
   lastActiveChatId: null,
+  wallpaperPattern: DEFAULT_WALLPAPER_PATTERN,
+  wallpaperOpacity: DEFAULT_WALLPAPER_OPACITY,
 };
 
 function isThemeId(v: unknown): v is ThemeId {
@@ -82,6 +90,10 @@ export function loadSettings(): AppSettings {
         : DEFAULT_SETTINGS.defaultOpenOrder,
       lastActiveChatId:
         typeof parsed.lastActiveChatId === "string" ? parsed.lastActiveChatId : null,
+      wallpaperPattern: isWallpaperPattern(parsed.wallpaperPattern)
+        ? parsed.wallpaperPattern
+        : DEFAULT_WALLPAPER_PATTERN,
+      wallpaperOpacity: clampWallpaperOpacity(parsed.wallpaperOpacity),
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

@@ -18,6 +18,14 @@ export interface ChatRecord {
   created_at_ms: number;
 }
 
+export interface ChatScrollState {
+  chat_id: string;
+  anchor_message_id: number;
+  pixel_offset: number;
+  at_bottom: boolean;
+  updated_at: number;
+}
+
 export interface Participant {
   id: number;
   chat_id: string;
@@ -128,6 +136,13 @@ export type ThemeId =
 export type Locale = "tr" | "en" | "de";
 export type PageSizeOption = 50 | 100 | 150 | 200 | 300 | 500;
 export type DefaultOpenOrder = "oldest" | "latest";
+export type WallpaperPattern =
+  | "none"
+  | "neko-doodle"
+  | "sakura-paws"
+  | "cyber-grid"
+  | "manga-halftone"
+  | "minimal-origami";
 
 export interface AppSettings {
   theme: ThemeId;
@@ -137,6 +152,8 @@ export interface AppSettings {
   pageSize: PageSizeOption;
   defaultOpenOrder: DefaultOpenOrder;
   lastActiveChatId: string | null;
+  wallpaperPattern: WallpaperPattern;
+  wallpaperOpacity: number;
 }
 
 export type DrawerTab = "search" | "dates" | "starred" | "gallery" | null;

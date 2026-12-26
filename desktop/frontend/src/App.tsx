@@ -14,7 +14,7 @@ import { Sidebar } from "./components/Sidebar";
 import { StarredPanel } from "./components/StarredPanel";
 import { ToastBanner } from "./components/ToastBanner";
 import { useChatFeed } from "./hooks/useChatFeed";
-import { useLastRead } from "./hooks/useLastRead";
+import { useChatScrollPersistence } from "./hooks/useChatScrollPersistence";
 import { useLightboxState } from "./hooks/useLightboxState";
 import { useWorkspaceState } from "./hooks/useWorkspaceState";
 import { getTranslations } from "./i18n";
@@ -29,11 +29,9 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [starVersion, setStarVersion] = useState(0);
   const lb = useLightboxState();
-
   const t = getTranslations(settings.locale);
 
   useEffect(() => installContextMenuGuard(), []);
-
   useEffect(() => {
     applyThemeToDOM(settings);
     saveSettings(settings);
@@ -42,7 +40,6 @@ export function App() {
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
-
   const persistActiveChat = useCallback(
     (id: string | null) => updateSettings({ lastActiveChatId: id }),
     [updateSettings]
@@ -50,8 +47,12 @@ export function App() {
 
   const ws = useWorkspaceState(settings.lastActiveChatId, t, persistActiveChat);
   useEffect(() => {
-    document.documentElement.setAttribute("data-window-translucent", ws.windowTranslucent ? "true" : "false");
+    document.documentElement.setAttribute(
+      "data-window-translucent",
+      ws.windowTranslucent ? "true" : "false"
+    );
   }, [ws.windowTranslucent]);
+
   const activeChat = ws.chats.find((c) => c.id === ws.activeChatId) ?? null;
   const activeChatId = activeChat?.id ?? null;
 
@@ -60,44 +61,36 @@ export function App() {
     lb.closeLightbox();
   }, [lb.closeLightbox, ws.activeChatId]);
 
+  const scrollPersistence = useChatScrollPersistence();
   const feed = useChatFeed({
     chatId: activeChatId,
-    getInitialLastReadSeq: ws.getLastReadSeq,
     pageSize: settings.pageSize,
     defaultOpenOrder: settings.defaultOpenOrder,
+    getScrollState: scrollPersistence.getScrollState,
+    saveImmediate: scrollPersistence.saveImmediate,
+    lockForSwitch: scrollPersistence.lockForSwitch,
   });
-
-  const { scheduleLastRead, commitLastRead, flushLastRead, cancelLastRead } = useLastRead(
-    activeChatId,
-    ws.markLastReadSynced
-  );
 
   const handleSelectChat = (chatId: string) => {
     if (chatId === ws.activeChatId) {
       return;
     }
-    flushLastRead();
+    scrollPersistence.captureAndFlushCurrent();
+    scrollPersistence.lockForSwitch();
     ws.setActiveChatId(chatId);
   };
 
+  const handleDeleteChat = (id: string) => {
+    scrollPersistence.clearChat(id);
+    void ws.deleteChat(id);
+  };
+
   const handleJumpToSeq = useCallback(
-    (seq: number) => {
-      cancelLastRead();
-      void feed.jumpToSeq(seq);
-    },
-    [cancelLastRead, feed]
+    (seq: number) => void feed.jumpToSeq(seq),
+    [feed]
   );
-
-  const handleJumpToOldest = useCallback(() => {
-    cancelLastRead();
-    void feed.jumpToOldest();
-  }, [cancelLastRead, feed]);
-
-  const handleJumpToLatest = useCallback(() => {
-    cancelLastRead();
-    void feed.jumpToLatest();
-  }, [cancelLastRead, feed]);
-
+  const handleJumpToOldest = useCallback(() => void feed.jumpToOldest(), [feed]);
+  const handleJumpToLatest = useCallback(() => void feed.jumpToLatest(), [feed]);
   const handleToggleStar = useCallback(
     async (messageId: number) => {
       await feed.toggleStar(messageId);
@@ -119,7 +112,7 @@ export function App() {
         onImportZip={() => void ws.runImport("zip")}
         onImportFolder={() => void ws.runImport("folder")}
         onSelectChat={handleSelectChat}
-        onDeleteChat={(id) => void ws.deleteChat(id)}
+        onDeleteChat={handleDeleteChat}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
@@ -147,6 +140,9 @@ export function App() {
               loadingDirection={feed.loadingDirection}
               highlightedSeq={feed.highlightedSeq}
               scrollIntent={feed.scrollIntent}
+              scrollPersistence={scrollPersistence}
+              wallpaperPattern={settings.wallpaperPattern}
+              wallpaperOpacity={settings.wallpaperOpacity}
               mediaOrigin={ws.mediaOrigin}
               locale={settings.locale}
               t={t}
@@ -156,8 +152,6 @@ export function App() {
               onJumpToLatest={handleJumpToLatest}
               onToggleStar={(id) => void handleToggleStar(id)}
               onOpenLightbox={(m) => lb.openLightbox(m, undefined, feed.messages)}
-              onVisibleSeq={scheduleLastRead}
-              onCommitLastRead={commitLastRead}
             />
           ) : (
             <EmptyState

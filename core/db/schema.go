@@ -63,6 +63,14 @@ CREATE TABLE IF NOT EXISTS app_meta (
 	value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS chat_scroll_state (
+	chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+	anchor_message_id INTEGER NOT NULL,
+	pixel_offset REAL NOT NULL DEFAULT 0,
+	at_bottom INTEGER NOT NULL DEFAULT 1,
+	updated_at INTEGER NOT NULL
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
 	body,
 	content='messages',

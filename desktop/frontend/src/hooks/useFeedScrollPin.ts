@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import type { MessageRecord } from "../types/models";
+import type { ChatScrollState, MessageRecord } from "../types/models";
 import type { ScrollIntent, ScrollMetrics } from "./useChatFeed";
+import {
+  captureViewportState,
+  type LiveScrollSnapshot,
+} from "./useChatScrollPersistence";
 
 interface UseFeedScrollPinArgs {
   chatId: string;
@@ -11,46 +15,27 @@ interface UseFeedScrollPinArgs {
   hasMoreAfter: boolean;
   loading: boolean;
   scrollIntent: ScrollIntent | null;
+  renderedChatIdRef: RefObject<string | null>;
+  isRestoringRef: RefObject<boolean>;
+  markRestored: (chatId: string) => void;
+  scheduleSave: (state: ChatScrollState) => void;
+  registerLiveCapture: (fn: (() => LiveScrollSnapshot | null) | null) => void;
   onLoadOlder: (getMetrics: () => ScrollMetrics | null) => void;
   onLoadNewer: () => void;
-  onVisibleSeq: (chatId: string, seq: number) => void;
-  onCommitLastRead: (chatId: string, seq: number) => void;
 }
 
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
-function centerSeqElement(el: HTMLElement, seq: number): boolean {
-  const target = el.querySelector<HTMLElement>(`[data-seq-id="${seq}"]`);
+function alignMessageAnchor(el: HTMLElement, messageId: number, pixelOffset: number): boolean {
+  const target = el.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
   if (!target) {
     return false;
   }
   const box = el.getBoundingClientRect();
   const r = target.getBoundingClientRect();
-  el.scrollTop += r.top + r.height / 2 - (box.top + box.height / 2);
+  const safeOffset = Number.isFinite(pixelOffset) ? pixelOffset : 0;
+  el.scrollTop += r.top - box.top - safeOffset;
   return true;
-}
-
-function findCenterSeq(el: HTMLElement): number | null {
-  const box = el.getBoundingClientRect();
-  const centerY = box.top + box.height / 2;
-  const rows = el.querySelectorAll<HTMLElement>("[data-seq-id]");
-  let bestSeq: number | null = null;
-  let bestDist = Infinity;
-  for (const row of rows) {
-    const r = row.getBoundingClientRect();
-    if (r.bottom < box.top || r.top > box.bottom) {
-      continue;
-    }
-    const dist = Math.abs((r.top + r.bottom) / 2 - centerY);
-    if (dist < bestDist) {
-      const parsed = Number(row.dataset.seqId);
-      if (!Number.isNaN(parsed)) {
-        bestDist = dist;
-        bestSeq = parsed;
-      }
-    }
-  }
-  return bestSeq;
 }
 
 export function useFeedScrollPin({
@@ -62,12 +47,15 @@ export function useFeedScrollPin({
   hasMoreAfter,
   loading,
   scrollIntent,
+  renderedChatIdRef,
+  isRestoringRef,
+  markRestored,
+  scheduleSave,
+  registerLiveCapture,
   onLoadOlder,
   onLoadNewer,
-  onVisibleSeq,
-  onCommitLastRead,
 }: UseFeedScrollPinArgs) {
-  const lastVisibleCheckRef = useRef(0);
+  const lastCaptureAtRef = useRef(0);
   const programmaticScrollLockRef = useRef(0);
   const lastEdgeLoadAtRef = useRef(0);
   const lastScrollTopRef = useRef(0);
@@ -75,7 +63,9 @@ export function useFeedScrollPin({
   const userInteractedRef = useRef(false);
   const pinCleanupRef = useRef<(() => void) | null>(null);
   const messagesRef = useRef(messages);
+  const hasMoreAfterRef = useRef(hasMoreAfter);
   messagesRef.current = messages;
+  hasMoreAfterRef.current = hasMoreAfter;
 
   const stopPinning = useCallback(() => {
     pinCleanupRef.current?.();
@@ -89,6 +79,16 @@ export function useFeedScrollPin({
     }
     return { scrollHeight: el.scrollHeight, scrollTop: el.scrollTop };
   }, [scrollRef]);
+
+  useEffect(() => {
+    registerLiveCapture(() => ({
+      chatId,
+      el: scrollRef.current,
+      hasMoreAfter: hasMoreAfterRef.current,
+      messages: messagesRef.current,
+    }));
+    return () => registerLiveCapture(null);
+  }, [chatId, registerLiveCapture, scrollRef]);
 
   useEffect(() => {
     stopPinning();
@@ -116,8 +116,11 @@ export function useFeedScrollPin({
       ) {
         el.scrollTop =
           el.scrollHeight - scrollIntent.prevScrollHeight + (scrollIntent.prevScrollTop ?? 0);
-      } else if (scrollIntent.kind === "seq" && scrollIntent.seq !== undefined) {
-        centerSeqElement(el, scrollIntent.seq);
+      } else if (
+        (scrollIntent.kind === "anchor" || scrollIntent.kind === "jump") &&
+        scrollIntent.seq !== undefined
+      ) {
+        alignMessageAnchor(el, scrollIntent.seq, scrollIntent.pixelOffset ?? 0);
       }
       lastScrollTopRef.current = el.scrollTop;
     };
@@ -125,21 +128,12 @@ export function useFeedScrollPin({
     applyPosition();
     settledRef.current = true;
 
-    const needsPin = scrollIntent.kind === "seq" || scrollIntent.kind === "bottom";
+    const needsPin =
+      scrollIntent.kind === "anchor" ||
+      scrollIntent.kind === "jump" ||
+      scrollIntent.kind === "bottom";
     programmaticScrollLockRef.current = Date.now() + (needsPin ? 750 : 350);
-
-    if (scrollIntent.commitLastRead && chatId) {
-      const list = messagesRef.current;
-      const targetSeq =
-        scrollIntent.kind === "seq"
-          ? scrollIntent.seq
-          : scrollIntent.kind === "top"
-            ? list[0]?.seq_id
-            : list[list.length - 1]?.seq_id;
-      if (targetSeq && targetSeq > 0) {
-        onCommitLastRead(chatId, targetSeq);
-      }
-    }
+    markRestored(chatId);
 
     if (needsPin && columnRef.current && typeof ResizeObserver !== "undefined") {
       const col = columnRef.current;
@@ -147,7 +141,7 @@ export function useFeedScrollPin({
         if (scrollIntent.kind === "bottom") {
           el.scrollTop = el.scrollHeight;
         } else if (scrollIntent.seq !== undefined) {
-          centerSeqElement(el, scrollIntent.seq);
+          alignMessageAnchor(el, scrollIntent.seq, scrollIntent.pixelOffset ?? 0);
         }
         lastScrollTopRef.current = el.scrollTop;
       });
@@ -160,7 +154,7 @@ export function useFeedScrollPin({
     }
 
     return () => stopPinning();
-  }, [chatId, columnRef, onCommitLastRead, scrollIntent, scrollRef, stopPinning]);
+  }, [chatId, columnRef, markRestored, scrollIntent, scrollRef, stopPinning]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -180,6 +174,9 @@ export function useFeedScrollPin({
       }
     };
     const handleScroll = () => {
+      if (renderedChatIdRef.current !== chatId || isRestoringRef.current) {
+        return;
+      }
       const now = Date.now();
       const delta = el.scrollTop - lastScrollTopRef.current;
       lastScrollTopRef.current = el.scrollTop;
@@ -203,13 +200,13 @@ export function useFeedScrollPin({
       if (!settledRef.current || !userInteractedRef.current) {
         return;
       }
-      if (now - lastVisibleCheckRef.current < 240) {
+      if (now - lastCaptureAtRef.current < 150) {
         return;
       }
-      lastVisibleCheckRef.current = now;
-      const centerSeq = findCenterSeq(el);
-      if (centerSeq !== null) {
-        onVisibleSeq(chatId, centerSeq);
+      lastCaptureAtRef.current = now;
+      const state = captureViewportState(chatId, el, hasMoreAfterRef.current, messagesRef.current);
+      if (state) {
+        scheduleSave(state);
       }
     };
 
@@ -225,7 +222,21 @@ export function useFeedScrollPin({
       el.removeEventListener("keydown", onKeyDown);
       el.removeEventListener("scroll", handleScroll);
     };
-  }, [chatId, getScrollMetrics, hasMoreAfter, hasMoreBefore, loading, messages.length, onLoadNewer, onLoadOlder, onVisibleSeq, scrollRef, stopPinning]);
+  }, [
+    chatId,
+    getScrollMetrics,
+    hasMoreAfter,
+    hasMoreBefore,
+    isRestoringRef,
+    loading,
+    messages.length,
+    onLoadNewer,
+    onLoadOlder,
+    renderedChatIdRef,
+    scheduleSave,
+    scrollRef,
+    stopPinning,
+  ]);
 
   return { getScrollMetrics };
 }

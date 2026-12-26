@@ -44,22 +44,12 @@ export function useWorkspaceState(
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
-  const lastReadMapRef = useRef<Map<string, number>>(new Map());
   const neutralChatsRef = useRef<Set<string>>(loadNeutralChats());
   const chatsRef = useRef<ChatRecord[]>(chats);
   chatsRef.current = chats;
 
   const refreshChats = useCallback(async () => {
     const list = await desktopClient.listChats();
-    for (const c of list) {
-      if (
-        c.last_read_seq_id !== null &&
-        c.last_read_seq_id > 0 &&
-        !lastReadMapRef.current.has(c.id)
-      ) {
-        lastReadMapRef.current.set(c.id, c.last_read_seq_id);
-      }
-    }
     setChats(list);
     setActiveChatId((prev) => {
       if (prev && list.some((c) => c.id === prev)) {
@@ -168,7 +158,6 @@ export function useWorkspaceState(
   const deleteChat = useCallback(
     async (chatId: string) => {
       await desktopClient.deleteChat(chatId);
-      lastReadMapRef.current.delete(chatId);
       await refreshChats();
     },
     [refreshChats]
@@ -195,15 +184,6 @@ export function useWorkspaceState(
     [activeChatId]
   );
 
-  const markLastReadSynced = useCallback((chatId: string, seq: number) => {
-    lastReadMapRef.current.set(chatId, seq);
-  }, []);
-
-  const getLastReadSeq = useCallback(
-    (chatId: string): number | null => lastReadMapRef.current.get(chatId) ?? null,
-    []
-  );
-
   return {
     bootSplash,
     platformOs,
@@ -220,7 +200,5 @@ export function useWorkspaceState(
     runImport,
     deleteChat,
     changeSelfParticipant,
-    markLastReadSynced,
-    getLastReadSeq,
   };
 }

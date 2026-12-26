@@ -5,10 +5,12 @@ import type {
   ScrollIntent,
   ScrollMetrics,
 } from "../hooks/useChatFeed";
+import type { ChatScrollPersistence } from "../hooks/useChatScrollPersistence";
 import { useFeedScrollPin } from "../hooks/useFeedScrollPin";
 import type { Translations } from "../i18n";
-import type { Locale, MessageRecord } from "../types/models";
+import type { Locale, MessageRecord, WallpaperPattern } from "../types/models";
 import { formatDateHeading } from "../utils/format";
+import { ChatWallpaper } from "./ChatWallpaper";
 import { MessageBubble } from "./MessageBubble";
 
 interface ChatFeedProps {
@@ -21,6 +23,9 @@ interface ChatFeedProps {
   loadingDirection: LoadingDirection;
   highlightedSeq: number | null;
   scrollIntent: ScrollIntent | null;
+  scrollPersistence: ChatScrollPersistence;
+  wallpaperPattern: WallpaperPattern;
+  wallpaperOpacity: number;
   mediaOrigin: string;
   locale: Locale;
   t: Translations;
@@ -30,8 +35,6 @@ interface ChatFeedProps {
   onJumpToLatest: () => void;
   onToggleStar: (messageId: number) => void;
   onOpenLightbox: (message: MessageRecord) => void;
-  onVisibleSeq: (chatId: string, seq: number) => void;
-  onCommitLastRead: (chatId: string, seq: number) => void;
 }
 
 export function ChatFeed({
@@ -44,6 +47,9 @@ export function ChatFeed({
   loadingDirection,
   highlightedSeq,
   scrollIntent,
+  scrollPersistence,
+  wallpaperPattern,
+  wallpaperOpacity,
   mediaOrigin,
   locale,
   t,
@@ -53,8 +59,6 @@ export function ChatFeed({
   onJumpToLatest,
   onToggleStar,
   onOpenLightbox,
-  onVisibleSeq,
-  onCommitLastRead,
 }: ChatFeedProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const columnRef = useRef<HTMLDivElement | null>(null);
@@ -68,14 +72,23 @@ export function ChatFeed({
     hasMoreAfter,
     loading,
     scrollIntent,
+    renderedChatIdRef: scrollPersistence.renderedChatIdRef,
+    isRestoringRef: scrollPersistence.isRestoringRef,
+    markRestored: scrollPersistence.markRestored,
+    scheduleSave: scrollPersistence.scheduleSave,
+    registerLiveCapture: scrollPersistence.registerLiveCapture,
     onLoadOlder,
     onLoadNewer,
-    onVisibleSeq,
-    onCommitLastRead,
   });
 
   return (
     <div className="chat-feed-wrap">
+      <ChatWallpaper
+        idPrefix="canvas"
+        pattern={wallpaperPattern}
+        opacity={wallpaperOpacity}
+        className="chat-wallpaper-layer"
+      />
       <div className="chat-feed-scroll" ref={scrollRef} tabIndex={0}>
         <div className="chat-feed-column" ref={columnRef}>
           {hasMoreBefore && (
@@ -90,32 +103,32 @@ export function ChatFeed({
             </button>
           )}
 
-        {messages.map((msg, idx) => {
-          const prev = idx > 0 ? messages[idx - 1] : null;
-          const showDate = !prev || prev.date_key !== msg.date_key;
-          const isSelf =
-            selfParticipantId !== null && msg.sender_id === selfParticipantId;
+          {messages.map((msg, idx) => {
+            const prev = idx > 0 ? messages[idx - 1] : null;
+            const showDate = !prev || prev.date_key !== msg.date_key;
+            const isSelf =
+              selfParticipantId !== null && msg.sender_id === selfParticipantId;
 
-          return (
-            <div key={msg.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {showDate && (
-                <div className="date-divider">
-                  {formatDateHeading(msg.date_key, locale)}
-                </div>
-              )}
-              <MessageBubble
-                message={msg}
-                isSelf={isSelf}
-                highlighted={highlightedSeq === msg.seq_id}
-                mediaOrigin={mediaOrigin}
-                locale={locale}
-                t={t}
-                onToggleStar={onToggleStar}
-                onOpenLightbox={onOpenLightbox}
-              />
-            </div>
-          );
-        })}
+            return (
+              <div key={msg.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {showDate && (
+                  <div className="date-divider">
+                    {formatDateHeading(msg.date_key, locale)}
+                  </div>
+                )}
+                <MessageBubble
+                  message={msg}
+                  isSelf={isSelf}
+                  highlighted={highlightedSeq === msg.seq_id}
+                  mediaOrigin={mediaOrigin}
+                  locale={locale}
+                  t={t}
+                  onToggleStar={onToggleStar}
+                  onOpenLightbox={onOpenLightbox}
+                />
+              </div>
+            );
+          })}
 
           {hasMoreAfter && (
             <button

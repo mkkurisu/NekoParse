@@ -1,4 +1,4 @@
-import type { MediaType, OmittedMediaKind } from "../types/models";
+import type { MediaType, OmittedMediaKind, WallpaperPattern } from "../types/models";
 
 export interface Translations {
   appName: string;
@@ -100,6 +100,9 @@ export interface Translations {
   apply: string;
   lowEndModeLabel: string;
   lowEndModeDesc: string;
+  wallpaperLabel: string;
+  wallpaperOpacityLabel: string;
+  wallpaperPatterns: Record<WallpaperPattern, string>;
   linuxTranslucencyLabel: string;
   linuxTranslucencyDesc: string;
   languageLabel: string;

@@ -191,6 +191,7 @@ func (d *Database) DeleteChat(chatID, managedChatsDir string) error {
 		return err
 	}
 	for _, q := range []string{
+		`DELETE FROM chat_scroll_state WHERE chat_id = ?`,
 		`DELETE FROM messages WHERE chat_id = ?`,
 		`DELETE FROM participants WHERE chat_id = ?`,
 		`DELETE FROM chats WHERE id = ?`,

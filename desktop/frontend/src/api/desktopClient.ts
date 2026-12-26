@@ -1,5 +1,6 @@
 import type {
   ChatRecord,
+  ChatScrollState,
   DateCount,
   GalleryCategory,
   GalleryPage,
@@ -26,6 +27,13 @@ interface WailsAppAPI {
   ListParticipants(chatID: string): Promise<Participant[]>;
   SetSelfParticipant(chatID: string, participantID: number | null): Promise<void>;
   SetLastReadSeq(chatID: string, seqID: number | null): Promise<void>;
+  GetChatScrollState(chatID: string): Promise<ChatScrollState | null>;
+  SaveChatScrollState(
+    chatID: string,
+    anchorMessageID: number,
+    pixelOffset: number,
+    atBottom: boolean
+  ): Promise<void>;
   GetMessagesPage(chatID: string, query: PageQuery): Promise<PageResult>;
   SearchMessages(chatID: string, query: string, limit: number, offset: number): Promise<SearchResult>;
   ListAvailableDates(chatID: string): Promise<DateCount[]>;
@@ -120,6 +128,13 @@ export const desktopClient = {
     app().SetSelfParticipant(chatId, participantId),
   setLastReadSeq: (chatId: string, seqId: number | null) =>
     app().SetLastReadSeq(chatId, seqId),
+  getChatScrollState: (chatId: string) => app().GetChatScrollState(chatId),
+  saveChatScrollState: (
+    chatId: string,
+    anchorMessageId: number,
+    pixelOffset: number,
+    atBottom: boolean
+  ) => app().SaveChatScrollState(chatId, anchorMessageId, pixelOffset, atBottom),
   getMessagesPage: (chatId: string, query: PageQuery) =>
     app().GetMessagesPage(chatId, query),
   searchMessages: (chatId: string, query: string, limit: number, offset: number) =>

@@ -14,6 +14,7 @@ import {
   normalizeHex,
 } from "../utils/settings";
 import { ToggleSwitchRow } from "./ToggleSwitchRow";
+import { WallpaperPicker } from "./WallpaperPicker";
 
 const THEMES: readonly ThemeId[] = [
   "liquid-glass",
@@ -158,6 +159,14 @@ export function SettingsModal({
             description={t.lowEndModeDesc}
             checked={settings.lowEndMode}
             onToggle={() => onUpdate({ lowEndMode: !settings.lowEndMode })}
+          />
+
+          <WallpaperPicker
+            pattern={settings.wallpaperPattern}
+            opacity={settings.wallpaperOpacity}
+            t={t}
+            onChangePattern={(wallpaperPattern) => onUpdate({ wallpaperPattern })}
+            onChangeOpacity={(wallpaperOpacity) => onUpdate({ wallpaperOpacity })}
           />
 
           {platformOs === "linux" && (
