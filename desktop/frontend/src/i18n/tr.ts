@@ -106,10 +106,10 @@ export const tr: Translations = {
   settingsTitle: "Ayarlar",
   themeLabel: "Tema",
   themes: {
-    "liquid-glass": "Frosted Glass",
+    "frosted-glass": "Frosted Glass",
     amoled: "AMOLED Siyah",
     obsidian: "Obsidian Koyu",
-    "whatsapp-dark": "Klasik Koyu",
+    "classic-dark": "Klasik Koyu",
     "clean-light": "Temiz Açık",
   },
   accentColorLabel: "Vurgu Rengi",

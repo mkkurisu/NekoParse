@@ -17,10 +17,10 @@ import { ToggleSwitchRow } from "./ToggleSwitchRow";
 import { WallpaperPicker } from "./WallpaperPicker";
 
 const THEMES: readonly ThemeId[] = [
-  "liquid-glass",
+  "frosted-glass",
   "amoled",
   "obsidian",
-  "whatsapp-dark",
+  "classic-dark",
   "clean-light",
 ];
 

@@ -1,0 +1,58 @@
+/* Lock text selection and native HTML dragging on UI chrome */
+.app-shell,
+.sidebar,
+.chat-item,
+.chat-header,
+.right-drawer,
+.drawer-header,
+.modal-backdrop,
+.modal-dialog,
+.modal-header,
+.import-banner,
+.toast-banner,
+.boot-splash,
+.lightbox-toolbar,
+.lightbox-nav,
+.date-divider,
+.floating-jumps,
+.gallery-tabs,
+.gallery-sender-bar,
+.themed-select-trigger,
+.themed-select-menu,
+.themed-select-option,
+button {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+.app-shell img,
+.app-shell svg,
+.modal-backdrop img,
+.modal-backdrop svg,
+.import-banner img,
+.import-banner svg,
+.toast-banner svg,
+.themed-select-trigger svg,
+.themed-select-menu svg {
+  -webkit-user-drag: none;
+}
+
+/* Explicitly preserve text selection on user message content and editable fields */
+.msg-body,
+.msg-body *,
+.msg-bubble a,
+.media-omitted-caption,
+.media-omitted-caption *,
+.poll-question,
+.poll-option-label,
+.system-pill,
+.search-snippet,
+.search-snippet *,
+.starred-body,
+.starred-body *,
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}

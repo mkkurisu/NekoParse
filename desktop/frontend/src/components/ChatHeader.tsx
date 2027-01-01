@@ -54,7 +54,6 @@ export function ChatHeader({
           <ThemedSelect
             className="who-select"
             ariaLabel={t.whoAmI}
-            title={t.whoAmI}
             value={chat.self_participant_id === null ? "" : String(chat.self_participant_id)}
             options={[
               { value: "", label: t.noneSelected },

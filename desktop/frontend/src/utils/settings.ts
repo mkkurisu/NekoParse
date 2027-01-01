@@ -28,7 +28,7 @@ export const ACCENT_PRESETS: readonly string[] = [
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: "liquid-glass",
+  theme: "frosted-glass",
   accentColor: "#3b82f6",
   lowEndMode: false,
   locale: "en",
@@ -41,10 +41,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 function isThemeId(v: unknown): v is ThemeId {
   return (
-    v === "liquid-glass" ||
+    v === "frosted-glass" ||
     v === "amoled" ||
     v === "obsidian" ||
-    v === "whatsapp-dark" ||
+    v === "classic-dark" ||
     v === "clean-light"
   );
 }

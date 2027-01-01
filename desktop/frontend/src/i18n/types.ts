@@ -89,10 +89,10 @@ export interface Translations {
   settingsTitle: string;
   themeLabel: string;
   themes: {
-    "liquid-glass": string;
+    "frosted-glass": string;
     amoled: string;
     obsidian: string;
-    "whatsapp-dark": string;
+    "classic-dark": string;
     "clean-light": string;
   };
   accentColorLabel: string;

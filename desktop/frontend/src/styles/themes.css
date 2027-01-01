@@ -1,5 +1,5 @@
 /* Frosted Glass (Default — opaque unless native window translucency is active) */
-html[data-theme="liquid-glass"] {
+html[data-theme="frosted-glass"] {
   color-scheme: dark;
   --bg-app: radial-gradient(circle at 12% 10%, rgba(var(--accent-rgb), 0.14), transparent 45%),
     radial-gradient(circle at 88% 85%, rgba(56, 189, 248, 0.1), transparent 45%), #090b10;
@@ -21,6 +21,7 @@ html[data-theme="liquid-glass"] {
   --bg-solid-elevated: #202634;
   --bg-solid-input: #252c3b;
   --bg-solid-hover: #2a3244;
+  --bg-select-menu: #181e2c;
   --border-subtle: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.18);
   --text-primary: #f1f5f9;
@@ -32,7 +33,7 @@ html[data-theme="liquid-glass"] {
 }
 
 /* Conditional translucent surfaces ONLY when native blur backdrop is enabled and low-end is off */
-html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-end="true"]) {
+html[data-theme="frosted-glass"][data-window-translucent="true"]:not([data-low-end="true"]) {
   --bg-app: radial-gradient(circle at 12% 10%, rgba(var(--accent-rgb), 0.12), transparent 45%),
     rgba(9, 11, 16, 0.58);
   --bg-sidebar: rgba(17, 21, 31, 0.62);
@@ -49,9 +50,9 @@ html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-en
   --bg-system: rgba(31, 38, 54, 0.94);
 }
 
-html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-end="true"]),
-html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-end="true"]) body,
-html[data-theme="liquid-glass"][data-window-translucent="true"]:not([data-low-end="true"]) #root {
+html[data-theme="frosted-glass"][data-window-translucent="true"]:not([data-low-end="true"]),
+html[data-theme="frosted-glass"][data-window-translucent="true"]:not([data-low-end="true"]) body,
+html[data-theme="frosted-glass"][data-window-translucent="true"]:not([data-low-end="true"]) #root {
   background: transparent;
 }
 
@@ -77,6 +78,7 @@ html[data-theme="amoled"] {
   --bg-solid-elevated: #14171c;
   --bg-solid-input: #181c22;
   --bg-solid-hover: #1f242c;
+  --bg-select-menu: #101218;
   --border-subtle: #1e1e24;
   --border-strong: #2d2d36;
   --text-primary: #f8fafc;
@@ -109,6 +111,7 @@ html[data-theme="obsidian"] {
   --bg-solid-elevated: #232630;
   --bg-solid-input: #272b36;
   --bg-solid-hover: #2d3240;
+  --bg-select-menu: #1d212d;
   --border-subtle: #282f42;
   --border-strong: #37415a;
   --text-primary: #e5e9f0;
@@ -120,7 +123,7 @@ html[data-theme="obsidian"] {
 }
 
 /* Classic Dark */
-html[data-theme="whatsapp-dark"] {
+html[data-theme="classic-dark"] {
   color-scheme: dark;
   --bg-app: #0b141a;
   --bg-sidebar: #111b21;
@@ -141,6 +144,7 @@ html[data-theme="whatsapp-dark"] {
   --bg-solid-elevated: #202c33;
   --bg-solid-input: #2a3942;
   --bg-solid-hover: #32434d;
+  --bg-select-menu: #1d2830;
   --border-subtle: #2a3942;
   --border-strong: #3b4a54;
   --text-primary: #e9edef;
@@ -173,6 +177,7 @@ html[data-theme="clean-light"] {
   --bg-solid-elevated: #f8fafc;
   --bg-solid-input: #eef2f7;
   --bg-solid-hover: #e5ebf3;
+  --bg-select-menu: #ffffff;
   --border-subtle: #e2e8f0;
   --border-strong: #cbd5e1;
   --text-primary: #0f172a;

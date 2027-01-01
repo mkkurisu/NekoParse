@@ -106,10 +106,10 @@ export const en: Translations = {
   settingsTitle: "Settings",
   themeLabel: "Theme",
   themes: {
-    "liquid-glass": "Frosted Glass",
+    "frosted-glass": "Frosted Glass",
     amoled: "AMOLED Black",
     obsidian: "Obsidian Dark",
-    "whatsapp-dark": "Classic Dark",
+    "classic-dark": "Classic Dark",
     "clean-light": "Clean Light",
   },
   accentColorLabel: "Accent Color",

@@ -127,10 +127,10 @@ export interface PlatformInfo {
 }
 
 export type ThemeId =
-  | "liquid-glass"
+  | "frosted-glass"
   | "amoled"
   | "obsidian"
-  | "whatsapp-dark"
+  | "classic-dark"
   | "clean-light";
 
 export type Locale = "tr" | "en" | "de";

@@ -12,6 +12,7 @@ import "./styles/gallery.css";
 import "./styles/overlays.css";
 import "./styles/controls.css";
 import "./styles/lightbox.css";
+import "./styles/chrome.css";
 import { App } from "./App";
 
 createRoot(document.getElementById("root")!).render(
